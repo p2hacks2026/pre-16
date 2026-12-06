@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <title>文字奪取RPG</title>
+    <style>
+        body {
+            font-family: sans-serif;
+            line-height: 1.6;
+        }
+        /* 1文字ずつのパーツ（すべて同じ見た目にする） */
+        .draggable-char {
+            display: inline-block;
+            cursor: default;
+            user-select: none;
+        }
+
+        /* 装備スロット（ドロップする場所）の見た目 */
+        #weapon-slot {
+            display: inline-block;
+            min-width: 160px;
+            padding: 6px 12px;
+            border: 2px dashed #007bff;
+            background-color: #f0f8ff;
+            color: #0056b3;
+            font-weight: bold;
+            border-radius: 6px;
+            text-align: center;
+            transition: background-color 0.2s, transform 0.2s;
+        }
+        #weapon-slot.drag-over {
+            background-color: #cce5ff;
+            border-style: solid;
+            transform: scale(1.05);
+        }
+    </style>
+</head>
+<body>
+  <!-- 画面全体の外枠 -->
+  <div class="game-container">
+    
+    <header class="game-header">
+      <h2 class="game-title">文字奪取RPG</h2>
+    </header>
+
+    <!-- ① 敵エリア（上部に配置するとRPGらしくなる） -->
+    <section class="enemy-area window-box">
+      <div class="enemy-info">
+        <span class="badge">ENEMY</span>
+        <!-- id="e-name" はJSが使うので絶対に残す -->
+        <strong class="enemy-name"><span id="e-name"></span></strong>
+      </div>
+      <div class="hp-display">
+        HP: <span id="e-hp">40</span> / <span id="e-maxhp">40</span>
+      </div>
+    </section>
+
+    <!-- ② 主人公＆装備スロットエリア -->
+    <section class="player-area window-box">
+      <div class="status-grid">
+        <div><strong>【主人公】</strong> Lv: <span id="p-lv">1</span></div>
+        <div>HP: <span id="p-hp">100</span> / <span id="p-maxhp">100</span></div>
+        <div>攻撃力: <span id="p-atk">0</span></div>
+        <div>EXP: <span id="p-exp">0</span> / <span id="p-nextexp">30</span></div>
+      </div>
+
+      <div class="equip-box">
+        <span class="equip-label">装備スロット：</span>
+        <!-- id="weapon-slot" と ondrop 等はそのまま残す -->
+        <div id="weapon-slot" ondragover="handleDragOver(event)" ondragleave="handleDragLeave(event)" ondrop="handleDrop(event)">
+          なし（ここにドラッグ）
+        </div>
+        <p class="hint-text">「!」を2個集めると「‼」に強化。以降、追加で3個で「‼!」、さらに追加で4個で「‼‼」になります。</p>
+      </div>
+    </section>
+
+    <!-- ③ コマンドボタンエリア -->
+    <section class="command-area">
+      <div id="commands">
+        <button class="rpg-btn primary-btn" onclick="attack()">たたかう</button>
+      </div>
+      <button id="next-btn" class="rpg-btn next-btn" onclick="nextEnemy()" style="display:none;">次の敵へ進む</button>
+      <button id="retry-btn" class="rpg-btn retry-btn" onclick="location.reload()" style="display:none;">最初からやり直す</button>
+    </section>
+
+    <!-- ④ バトルログ（文字を奪う重要なUI） -->
+    <section class="log-area window-box">
+      <!-- id="log" と id="status" はJSが使うので残す -->
+      <p id="log" class="draggable-log"></p>
+      <p id="status" class="status-log"></p>
+    </section>
+
+  </div>
+
+  <!-- <script> 〜 </script> は元のコードのまま一切変えなくてOK！ -->
+
+    <script>
+        // 1. 主人公のデータ
+        let player = {
+            lv: 1,
+            hp: 100, maxHp: 100,
+            baseAtk: 0,
+            weapon: "",
+            weaponAtk: 0,
+            weaponCount: 0,
+            exp: 0,  nextExp: 30
+        };
+
+        // 2. 出現する敵のリスト
+        const enemies = [
+            { name: "スライム!",   hp: 40,  atk: 8,  exp: 20 },
+            { name: "ゴブリン?", hp: 100,  atk: 14, exp: 35 },
+            { name: "オーク",    hp: 200, atk: 40, exp: 50 },
+            { name: "ドラゴン",   hp: 400, atk: 50, exp: 100 }
+        ];
+        let enemyIndex = 0;
+        let enemy = { ...enemies[0], maxHp: enemies[0].hp };
+        let currentLogText = "スライム! があらわれた！"; // ログの文章を保持
+
+        // 武器として機能する記号のリストと強さ（全角の「！」「？」にも対応）
+        const weaponData = {
+            "!":  { name: "感嘆符の剣（!）",  atk: 5 },
+            "！": { name: "感嘆符の剣（！）", atk: 5 },
+            "‼": { name: "二重感嘆符の剣（‼）", atk: 10 },
+            "‼!": { name: "三重感嘆符の剣（‼!）", atk: 15 },
+            "‼‼": { name: "四重感嘆符の剣（‼‼）", atk: 20 },
+            "†":  { name: "ダガー（†）",      atk: 12 },
+           
+        };
+        const exclamationWeaponMarks = { "!": 1, "！": 1, "‼": 2, "‼!": 3, "‼‼": 4 };
+
+        function getExclamationWeapon(count, singleMark) {
+            if (count >= 9) return "‼‼";
+            if (count >= 5) return "‼!";
+            if (count >= 2) return "‼";
+            return singleMark === "！" ? "！" : "!";
+        }
+
+        function getMarksUntilNextUpgrade(count) {
+            if (count < 2) return 2 - count;
+            if (count < 5) return 5 - count;
+            if (count < 9) return 9 - count;
+            return 0;
+        }
+
+        // ▼ ドラッグ＆「振る」判定用のデータ ▼
+        let dragState = {
+            char: "",         // 今つかんでいる文字
+            originalChar: "",
+            source: "",       // "enemy"（敵の名前）, "log"（バトルログ）, "slot"（装備スロット）
+            charIndex: -1,
+            lastX: 0,
+            lastDir: 0,
+            shakeCount: 0,
+            transformed: false
+        };
+
+        // 文字列を1文字ずつドラッグ可能なHTMLに変換する共通関数
+        function makeDraggableText(text, source) {
+            return text.split("").map((char, index) => {
+                // スペース（空白）はそのまま表示
+                if (char === " ") return " ";
+                return `<span class="draggable-char" draggable="true" ondragstart="handleDragStart(event, '${char}', '${source}', ${index})" ondragend="handleDragEnd()">${char}</span>`;
+            }).join("");
+        }
+
+        // ログを更新して1文字ずつドラッグ可能にする関数
+        function setLog(text) {
+            currentLogText = text;
+            document.getElementById("log").innerHTML = makeDraggableText(currentLogText, "log");
+        }
+
+        function setStatus(text) {
+            document.getElementById("status").textContent = text.replace(/[!！]/g, "");
+        }
+
+        // 画面の数字と文字をすべて最新にする
+        function updateUI() {
+            document.getElementById("p-lv").textContent = player.lv;
+            document.getElementById("p-hp").textContent = player.hp;
+            document.getElementById("p-maxhp").textContent = player.maxHp;
+            document.getElementById("p-atk").textContent = player.baseAtk + player.weaponAtk;
+            document.getElementById("p-exp").textContent = player.exp;
+            document.getElementById("p-nextexp").textContent = player.nextExp;
+
+            const slotEl = document.getElementById("weapon-slot");
+            if (player.weapon) {
+                const isExclamationWeapon = exclamationWeaponMarks[player.weapon] > 0;
+                const countLabel = isExclamationWeapon ? ` ×${player.weaponCount}` : "";
+                const marksUntilNextUpgrade = getMarksUntilNextUpgrade(player.weaponCount);
+                const progressLabel = isExclamationWeapon
+                    ? marksUntilNextUpgrade > 0 ? `（次の強化まであと${marksUntilNextUpgrade}個）` : "（最大強化）"
+                    : "";
+                slotEl.innerHTML = `<span class="draggable-char" draggable="true" ondragstart="handleDragStart(event, '${player.weapon}', 'slot')" ondragend="handleDragEnd()">${weaponData[player.weapon].name}${countLabel}${progressLabel}</span>`;
+            } else {
+                slotEl.textContent = "なし（ここにドラッグ）";
+            }
+
+            // 敵の名前をドラッグ可能にして表示
+            document.getElementById("e-name").innerHTML = makeDraggableText(enemy.name, "enemy");
+            document.getElementById("e-hp").textContent = enemy.hp;
+            document.getElementById("e-maxhp").textContent = enemy.maxHp;
+        }
+
+        // ▼ ドラッグ＆ドロップ＆「振る」の処理 ▼
+        function handleDragStart(event, char, source, charIndex = -1) {
+            dragState = {
+                char: char,
+                originalChar: char,
+                source: source,
+                charIndex: charIndex,
+                lastX: event.clientX,
+                lastDir: 0,
+                shakeCount: 0,
+                transformed: false
+            };
+            event.dataTransfer.setData("text/plain", char);
+        }
+
+        // 画面全体でドラッグ中のマウスの動き（振り）を監視する
+        document.addEventListener("dragover", (event) => {
+            event.preventDefault();
+
+            // 半角「?」または全角「？」をつかんでいる場合
+            if ((dragState.char === "?" || dragState.char === "？") && !dragState.transformed) {
+                const dx = event.clientX - dragState.lastX;
+
+                if (Math.abs(dx) > 15) {
+                    const currentDir = dx > 0 ? 1 : -1;
+
+                    if (dragState.lastDir !== 0 && currentDir !== dragState.lastDir) {
+                        dragState.shakeCount++;
+                        
+                        // 10回（5往復）素早く振ったら「?」に変化！
+                        if (dragState.shakeCount >= 10) {
+                            const isFullWidth = dragState.char === "？";
+                            dragState.char = isFullWidth ? "！" : "!";
+                            dragState.transformed = true;
+                            
+                            setStatus("激しく振ったことで記号が伸びて感嘆符に変化した。そのままスロットへ入れよう。");
+
+                            if (dragState.source === "slot") {
+                                player.weapon = dragState.char;
+                                player.weaponAtk = weaponData[dragState.char].atk;
+                                player.weaponCount = 1;
+                                updateUI();
+                            }
+                        }
+                    }
+                    dragState.lastDir = currentDir;
+                    dragState.lastX = event.clientX;
+                }
+            }
+        });
+
+        function handleDragEnd() {
+            dragState.char = "";
+        }
+
+        function handleDragOver(event) {
+            event.preventDefault();
+            document.getElementById("weapon-slot").classList.add("drag-over");
+        }
+
+        function handleDragLeave(event) {
+            document.getElementById("weapon-slot").classList.remove("drag-over");
+        }
+
+        function handleDrop(event) {
+            event.preventDefault();
+            const slotEl = document.getElementById("weapon-slot");
+            slotEl.classList.remove("drag-over");
+
+            if (player.hp <= 0) return;
+            if (dragState.source === "slot") return;
+
+            const finalChar = dragState.char;
+            // 変化していた場合は元の文字（「!」か「！」）を特定
+            const originalChar = dragState.originalChar;
+
+            if (!finalChar) return;
+
+            // 武器として使える記号だった場合
+            if (weaponData[finalChar]) {
+                let stolenFrom = "";
+                let remainingSourceText = "";
+
+                // 1. 敵の名前から奪った場合
+                if (dragState.source === "enemy" && enemy.name[dragState.charIndex] === originalChar) {
+                    enemy.name = enemy.name.slice(0, dragState.charIndex) + enemy.name.slice(dragState.charIndex + 1);
+                    enemy.atk = Math.max(1, enemy.atk - 3);
+                    stolenFrom = `${enemy.name}の名前`;
+                } 
+                // 2. バトルログ（文章）から奪った場合
+                else if (dragState.source === "log" && currentLogText[dragState.charIndex] === originalChar) {
+                    remainingSourceText = currentLogText.slice(0, dragState.charIndex)
+                        + currentLogText.slice(dragState.charIndex + 1);
+                    stolenFrom = "メッセージ文章";
+                } else {
+                    return;
+                }
+
+                const incomingCount = exclamationWeaponMarks[finalChar] || 0;
+                const stackedExclamation = incomingCount > 0 && exclamationWeaponMarks[player.weapon] > 0;
+                const previousWeapon = player.weapon;
+                const weaponLabel = weaponData[finalChar].name.split("（")[0];
+                if (stackedExclamation) {
+                    player.weaponCount += incomingCount;
+                    player.weaponAtk += weaponData[finalChar].atk;
+                    player.weapon = getExclamationWeapon(player.weaponCount, previousWeapon);
+                } else {
+                    player.weapon = finalChar;
+                    player.weaponAtk = weaponData[finalChar].atk;
+                    player.weaponCount = incomingCount || 1;
+                }
+                const marksUntilNextUpgrade = getMarksUntilNextUpgrade(player.weaponCount);
+                const nextUpgradeLabel = marksUntilNextUpgrade
+                    ? `次の強化まであと${marksUntilNextUpgrade}個`
+                    : "最大強化";
+
+                let logText = stackedExclamation
+                    ? player.weapon !== previousWeapon
+                        ? `${stolenFrom}から感嘆符を重ね、${weaponData[player.weapon].name.split("（")[0]}に強化された。攻撃力+${weaponData[finalChar].atk}（×${player.weaponCount}）`
+                        : `${stolenFrom}から感嘆符を重ね装備した。${nextUpgradeLabel}。攻撃力+${weaponData[finalChar].atk}（×${player.weaponCount}）`
+                    : dragState.transformed
+                        ? `${stolenFrom}から奪った記号を振り回して「${weaponLabel}」に変化させた。`
+                        : `${stolenFrom}から記号を引き抜き、「${weaponLabel}」を装備した。`;
+
+                // 敵が生きているなら反撃してくる
+                if (enemy.hp > 0) {
+                    let enemyDmg = enemy.atk + Math.floor(Math.random() * 5) - 2;
+                    player.hp = Math.max(0, player.hp - enemyDmg);
+                    logText += ` ／ ${enemy.name}の反撃！ ${enemyDmg} のダメージを受けた！`;
+
+                    if (player.hp === 0) {
+                        logText += " ……主人公は力尽きた。ゲームオーバー";
+                        document.getElementById("commands").style.display = "none";
+                        document.getElementById("retry-btn").style.display = "inline-block";
+                    }
+                }
+
+                updateUI();
+                if (dragState.source === "log") {
+                    setLog(remainingSourceText);
+                }
+                setStatus(logText);
+            } 
+            // 記号以外の普通の文字だった場合
+            else {
+                setStatus(`「${finalChar}」は文章にしっかり定着していて奪えない。`);
+            }
+        }
+
+        // ▼ 「たたかう」の処理 ▼
+        function attack() {
+            let logText = "";
+            let totalAtk = player.baseAtk + player.weaponAtk;
+
+            
+
+            enemy.hp = Math.max(0, enemy.hp - totalAtk);
+            logText += `主人公の攻撃！ ${enemy.name}に ${totalAtk} のダメージ！`;
+
+            if (enemy.hp === 0) {
+                logText += ` ▶ ${enemy.name}を倒した！（経験値 +${enemy.exp}）`;
+                player.exp += enemy.exp;
+
+                if (player.exp >= player.nextExp) {
+                    player.lv++;
+                    player.exp -= player.nextExp;
+                    player.nextExp = Math.floor(player.nextExp * 1.5);
+                    player.maxHp += 30;
+                    player.baseAtk += 5;
+                    player.hp = player.maxHp;
+                    logText += ` ★レベルアップ！ Lv.${player.lv}になった！`;
+                }
+
+                document.getElementById("commands").style.display = "none";
+                
+                if (enemyIndex >= enemies.length - 1) {
+                    logText += " 🎉 すべての敵を倒した！ゲームクリア！";
+                    document.getElementById("retry-btn").style.display = "inline-block";
+                } else {
+                    document.getElementById("next-btn").style.display = "inline-block";
+                }
+
+                updateUI();
+                setStatus(logText);
+                return;
+            }
+
+            let enemyDmg = enemy.atk + Math.floor(Math.random() * 5) - 2;
+            player.hp = Math.max(0, player.hp - enemyDmg);
+            logText += ` ／ ${enemy.name}の反撃！ ${enemyDmg} のダメージを受けた！`;
+
+            if (player.hp === 0) {
+                logText += " ……主人公は力尽きた。ゲームオーバー";
+                document.getElementById("commands").style.display = "none";
+                document.getElementById("retry-btn").style.display = "inline-block";
+            }
+
+            updateUI();
+            setStatus(logText);
+        }
+
+        function nextEnemy() {
+            enemyIndex++;
+            let nextData = enemies[enemyIndex];
+            enemy = { ...nextData, maxHp: nextData.hp };
+
+            document.getElementById("commands").style.display = "block";
+            document.getElementById("next-btn").style.display = "none";
+            updateUI();
+            setLog(`${enemy.name.replace(/[!！]/g, "")} があらわれた`);
+            setStatus("");
+        }
+
+        // 初期表示
+        updateUI();
+        setLog(currentLogText);
+        setStatus("");
+    </script>
+
+</body>
+</html>
