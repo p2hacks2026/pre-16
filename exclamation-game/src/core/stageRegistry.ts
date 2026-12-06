@@ -1,6 +1,6 @@
 import type { StageDefinition } from './types';
 import { Stage01_Sample } from '../stages/Stage01_Sample';
-import { Stage02_Template } from '../stages/Stage02_Template';
+import { Stage02_Template } from '../stages/Question_Template';
 
 export const STAGES: StageDefinition[] = [
   {
