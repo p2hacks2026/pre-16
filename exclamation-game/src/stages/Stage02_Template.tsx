@@ -13,7 +13,7 @@ export const Stage02_Template: React.FC<StageProps> = ({ onClear, onFail, setHin
 
       <div style={{ display: 'flex', gap: '16px' }}>
         <button
-          onClick={onClear}
+          onClick={() => onClear()}
           style={{ padding: '12px 24px', fontSize: '20px', cursor: 'pointer', backgroundColor: '#2ed573', border: 'none', borderRadius: '6px' }}
         >
           クリアテスト
