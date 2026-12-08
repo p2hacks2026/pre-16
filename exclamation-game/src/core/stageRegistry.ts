@@ -18,8 +18,8 @@ export const STAGES: StageDefinition[] = [
   },
   {
     id: 'stage-04',
-    title: 'Stage 4: ステージタイトル',
-    author: 'あなたの名前',
+    title: 'Stage 4: 虚数と階乗の謎',
+    author: 'koyamuti',
     component: Stage04,
   },
 ];

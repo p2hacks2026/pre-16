@@ -1,18 +1,33 @@
-import { useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
+import { motion } from 'framer-motion';
 import { GameViewport } from './core/GameViewport';
 import { STAGES } from './core/stageRegistry';
 
 export function App() {
   const [currentIndex, setCurrentIndex] = useState(0);
   const [status, setStatus] = useState<'playing' | 'clear' | 'fail'>('playing');
+  const [clearMessage, setClearMessage] = useState<string | null>(null);
   const [hint, setHint] = useState('');
   const [showHint, setShowHint] = useState(false);
-  const [retryKey, setRetryKey] = useState(0); // リトライ時にステージを再マウントさせる用
+  const [retryKey, setRetryKey] = useState(0);
+
+  // ヘッダー左上の「！」の状態管理
+  const [headerUsed, setHeaderUsed] = useState(false);
+  const [headerRotated, setHeaderRotated] = useState(false);
+  const isDraggingRef = useRef(false);
+  const dropHandlerRef = useRef<((point: { x: number; y: number }, isRotated: boolean) => boolean) | null>(null);
 
   const currentStage = STAGES[currentIndex];
   const StageComponent = currentStage.component;
 
-  const handleClear = () => {
+  const resetHeaderExclamation = () => {
+    setHeaderUsed(false);
+    setHeaderRotated(false);
+    isDraggingRef.current = false;
+  };
+
+  const handleClear = (subMessage?: string) => {
+    setClearMessage(subMessage ?? null);
     setStatus('clear');
   };
 
@@ -22,19 +37,30 @@ export function App() {
 
   const handleRetry = () => {
     setStatus('playing');
+    setClearMessage(null);
     setShowHint(false);
+    resetHeaderExclamation();
     setRetryKey((prev) => prev + 1);
   };
 
   const handleNext = () => {
     setStatus('playing');
+    setClearMessage(null);
     setShowHint(false);
+    resetHeaderExclamation();
     setCurrentIndex((prev) => (prev + 1) % STAGES.length);
   };
 
+  const registerDropHandler = useCallback(
+    (handler: ((point: { x: number; y: number }, isRotated: boolean) => boolean) | null) => {
+      dropHandlerRef.current = handler;
+    },
+    []
+  );
+
   return (
     <GameViewport>
-      {/* 上部ステータスバー（ステージ名・ヒント・リトライボタン） */}
+      {/* 上部ステータスバー */}
       <div
         style={{
           position: 'absolute',
@@ -52,7 +78,51 @@ export function App() {
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
-          <span style={{ fontWeight: 'bold', fontSize: '20px', color: '#ff6b81' }}>!</span>
+          {/* 左上のアイコン「！」：クリックで回転＆ステージ内にドラッグ可能 */}
+          <div style={{ width: '24px', display: 'flex', justifyContent: 'center' }}>
+            {!headerUsed && (
+              <motion.span
+                key={`header-excl-${currentStage.id}-${retryKey}`}
+                drag
+                dragMomentum={false}
+                onDragStart={() => {
+                  isDraggingRef.current = true;
+                }}
+                onClick={() => {
+                  if (!isDraggingRef.current) {
+                    setHeaderRotated((prev) => !prev);
+                  }
+                }}
+                animate={{ rotate: headerRotated ? 180 : 0 }}
+                whileHover={{ scale: 1.35, cursor: 'grab' }}
+                whileDrag={{ scale: 1.5, cursor: 'grabbing', zIndex: 300 }}
+                onDragEnd={(_e, info) => {
+                  if (dropHandlerRef.current) {
+                    const accepted = dropHandlerRef.current(info.point, headerRotated);
+                    if (accepted) {
+                      setHeaderUsed(true);
+                    }
+                  }
+                  setTimeout(() => {
+                    isDraggingRef.current = false;
+                  }, 50);
+                }}
+                style={{
+                  display: 'inline-block',
+                  fontWeight: 'bold',
+                  fontSize: '22px',
+                  color: headerRotated ? '#70a1ff' : '#ff6b81',
+                  fontFamily: 'serif',
+                  fontStyle: headerRotated ? 'italic' : 'normal',
+                  padding: '0 6px',
+                  userSelect: 'none',
+                }}
+              >
+                !
+              </motion.span>
+            )}
+          </div>
+
           <span style={{ fontSize: '18px', fontWeight: 'bold' }}>{currentStage.title}</span>
           <span style={{ fontSize: '14px', color: '#747d8c' }}>by {currentStage.author}</span>
         </div>
@@ -76,7 +146,13 @@ export function App() {
 
       {/* ステージ本体の描画エリア */}
       <div style={{ width: '100%', height: '100%', paddingTop: '64px' }}>
-        <StageComponent key={`${currentStage.id}-${retryKey}`} onClear={handleClear} onFail={handleFail} setHint={setHint} />
+        <StageComponent
+          key={`${currentStage.id}-${retryKey}`}
+          onClear={handleClear}
+          onFail={handleFail}
+          setHint={setHint}
+          onHeaderExclamationDrop={registerDropHandler}
+        />
       </div>
 
       {/* クリア・失敗時のオーバーレイ演出 */}
@@ -85,18 +161,40 @@ export function App() {
           style={{
             position: 'absolute',
             inset: 0,
-            backgroundColor: 'rgba(0, 0, 0, 0.75)',
+            backgroundColor: 'rgba(0, 0, 0, 0.78)',
             display: 'flex',
             flexDirection: 'column',
             alignItems: 'center',
             justifyContent: 'center',
             zIndex: 200,
+            padding: '0 40px',
+            textAlign: 'center',
           }}
         >
-          <h1 style={{ fontSize: '72px', margin: '0 0 24px 0', color: status === 'clear' ? '#2ed573' : '#ff4757' }}>
+          <h1 style={{ fontSize: '72px', margin: '0 0 16px 0', color: status === 'clear' ? '#2ed573' : '#ff4757' }}>
             {status === 'clear' ? 'STAGE CLEAR!' : 'FAILED...'}
           </h1>
-          <div style={{ display: 'flex', gap: '16px' }}>
+
+          {/* ▼ 別解ルートなどでクリアした時のメッセージ表示 */}
+          {status === 'clear' && clearMessage && (
+            <p
+              style={{
+                fontSize: '20px',
+                color: '#eccc68',
+                backgroundColor: 'rgba(236, 204, 104, 0.12)',
+                border: '1px solid rgba(236, 204, 104, 0.4)',
+                borderRadius: '8px',
+                padding: '12px 24px',
+                margin: '0 0 28px 0',
+                lineHeight: 1.6,
+                whiteSpace: 'pre-line',
+              }}
+            >
+              {clearMessage}
+            </p>
+          )}
+
+          <div style={{ display: 'flex', gap: '16px', marginTop: clearMessage ? '0' : '8px' }}>
             <button
               onClick={handleRetry}
               style={{ padding: '12px 28px', fontSize: '20px', fontWeight: 'bold', cursor: 'pointer', borderRadius: '6px', border: 'none' }}
