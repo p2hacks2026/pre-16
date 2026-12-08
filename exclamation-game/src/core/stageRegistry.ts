@@ -1,6 +1,6 @@
 import type { StageDefinition } from './types';
 import { Stage01_Sample } from '../stages/Stage01_Sample';
-import { Stage02_Template } from '../stages/Stage02_Template';
+import { Stage02 } from '../stages/Stage02';
 import { Stage04 } from '../stages/Stage04';
 
 export const STAGES: StageDefinition[] = [
@@ -12,9 +12,9 @@ export const STAGES: StageDefinition[] = [
   },
   {
     id: 'stage-02',
-    title: 'Stage 2: テンプレート',
+    title: 'Stage 2: 答えろ!',
     author: 'Member',
-    component: Stage02_Template,
+    component: Stage02,
   },
   {
     id: 'stage-04',
