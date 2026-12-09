@@ -30,3 +30,8 @@ If you are developing a production application, we recommend enabling type-aware
 ```
 
 See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+
+## Development helper: stage jump
+
+When running in development mode (`npm run dev`), the top-right header shows a `Stage` dropdown.
+Use it to jump directly to any registered stage for quick debugging and test play.
