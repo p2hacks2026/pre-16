@@ -1,9 +1,10 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useRef, useState, type ChangeEvent } from 'react';
 import { motion } from 'framer-motion';
 import { GameViewport } from './core/GameViewport';
 import { STAGES } from './core/stageRegistry';
 
 export function App() {
+  const isDev = import.meta.env.DEV;
   const [currentIndex, setCurrentIndex] = useState(0);
   const [status, setStatus] = useState<'playing' | 'clear' | 'fail'>('playing');
   const [clearMessage, setClearMessage] = useState<string | null>(null);
@@ -43,12 +44,27 @@ export function App() {
     setRetryKey((prev) => prev + 1);
   };
 
+  const jumpToStage = (index: number) => {
+    setStatus('playing');
+    setClearMessage(null);
+    setShowHint(false);
+    resetHeaderExclamation();
+    setCurrentIndex(index);
+    setRetryKey((prev) => prev + 1);
+  };
+
   const handleNext = () => {
     setStatus('playing');
     setClearMessage(null);
     setShowHint(false);
     resetHeaderExclamation();
     setCurrentIndex((prev) => (prev + 1) % STAGES.length);
+  };
+
+  const handleStageSelect = (event: ChangeEvent<HTMLSelectElement>) => {
+    const selectedIndex = Number(event.target.value);
+    if (Number.isNaN(selectedIndex) || selectedIndex < 0 || selectedIndex >= STAGES.length) return;
+    jumpToStage(selectedIndex);
   };
 
   const registerDropHandler = useCallback(
@@ -129,6 +145,28 @@ export function App() {
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
           {showHint && <span style={{ color: '#eccc68', fontSize: '15px', marginRight: '8px' }}>💡 {hint}</span>}
+          {isDev && (
+            <label style={{ display: 'flex', alignItems: 'center', gap: '8px', color: '#a4b0be', fontSize: '14px' }}>
+              Stage
+              <select
+                value={currentIndex}
+                onChange={handleStageSelect}
+                style={{
+                  padding: '6px 10px',
+                  borderRadius: '4px',
+                  border: '1px solid #57606f',
+                  backgroundColor: '#1e2330',
+                  color: '#fff',
+                }}
+              >
+                {STAGES.map((stage, index) => (
+                  <option key={stage.id} value={index}>
+                    {stage.title}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           <button
             onClick={() => setShowHint(!showHint)}
             style={{ padding: '6px 14px', backgroundColor: '#2f3542', color: '#fff', border: '1px solid #57606f', borderRadius: '4px', cursor: 'pointer' }}
