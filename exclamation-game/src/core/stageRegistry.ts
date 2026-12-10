@@ -1,7 +1,8 @@
 import type { StageDefinition } from './types';
+import { Question_Template } from '../stages/Question_Template';
 import { Stage01_Sample } from '../stages/Stage01_Sample';
 import { Stage02 } from '../stages/Stage02';
-import { Stage03 } from '../stages/Stage03';
+import { Stage03 } from '../stages/Stage03/Stage03_RPG';
 import { Stage04 } from '../stages/Stage04';
 import { Stage05 } from '../stages/Stage05';
 
@@ -20,7 +21,7 @@ export const STAGES: StageDefinition[] = [
   },
   {
     id: 'stage-03',
-    title: 'Stage 3: RPGの世界',
+    title: 'Stage 3: 文字奪取RPG',
     author: 'Member',
     component: Stage03,
   },
