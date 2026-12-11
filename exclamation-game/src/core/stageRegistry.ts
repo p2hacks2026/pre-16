@@ -1,10 +1,10 @@
 import type { StageDefinition } from './types';
-import { Question_Template } from '../stages/Question_Template';
 import { Stage01_Sample } from '../stages/Stage01_Sample';
 import { Stage02 } from '../stages/Stage02';
 import { Stage03 } from '../stages/Stage03/Stage03_RPG';
 import { Stage04 } from '../stages/Stage04';
 import { Stage05 } from '../stages/Stage05';
+import { Stage08 } from '../stages/stage08';
 
 export const STAGES: StageDefinition[] = [
   {
@@ -37,4 +37,10 @@ export const STAGES: StageDefinition[] = [
     author: 'koyamauti',
     component: Stage05,
   },
+  {
+    id: 'stage-08',
+    title: 'Stage 8: 文章修正',
+    author: 'Eita',
+    component: Stage08,
+  }
 ];
