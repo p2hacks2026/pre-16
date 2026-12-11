@@ -8,6 +8,7 @@ import { Stage06 } from '../stages/Stage06';
 import { Stage09 } from '../stages/Stage09';
 import { Stage10 } from '../stages/Stage10';
 import { Stage11 } from '../stages/Stage11';
+import { Stage12 } from '../stages/Stage12';
 
 export const STAGES: StageDefinition[] = [
   {
@@ -63,5 +64,11 @@ export const STAGES: StageDefinition[] = [
     title: 'Stage 11: 虚数と分数の謎',
     author: 'koyamauti',
     component: Stage11,
+  },
+  {
+    id: 'stage-12',
+    title: 'Stage 12: 壊れた電源回路',
+    author: 'koyamauti',
+    component: Stage12,
   },
 ];
