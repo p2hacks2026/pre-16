@@ -2,7 +2,6 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import type { StageProps } from '../core/types';
 
-// 分解後やヘッダーから取り込んだ自由移動パーツのデータ型
 interface FloatingPart {
   id: string;
   type: 'exclamation' | 'bar' | 'dot';
@@ -18,16 +17,14 @@ export const Stage09: React.FC<StageProps> = ({
   onHeaderExclamationDrop,
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
+  const partElementsRef = useRef<Map<string, HTMLDivElement>>(new Map());
+
   const leftBarTargetRef = useRef<HTMLDivElement>(null);
   const rightBarTargetRef = useRef<HTMLDivElement>(null);
 
   const [hasLeftBar, setHasLeftBar] = useState(false);
   const [hasRightBar, setHasRightBar] = useState(false);
-
-  // 問題文末尾の「！」がすでに分解されたかどうか
   const [titleExclSplit, setTitleExclSplit] = useState(false);
-
-  // 画面上を自由に動かせるパーツ群（分解後の | や ・、ヘッダーから持ってきた ！ など）
   const [parts, setParts] = useState<FloatingPart[]>([]);
 
   useEffect(() => {
@@ -43,6 +40,17 @@ export const Stage09: React.FC<StageProps> = ({
       return () => clearTimeout(timer);
     }
   }, [hasLeftBar, hasRightBar, onClear]);
+
+  const toStageCenterOffset = (clientX: number, clientY: number) => {
+    if (!containerRef.current) {
+      return { x: clientX - window.innerWidth / 2, y: clientY - window.innerHeight / 2 };
+    }
+    const rect = containerRef.current.getBoundingClientRect();
+    return {
+      x: clientX - (rect.left + rect.width / 2),
+      y: clientY - (rect.top + rect.height / 2),
+    };
+  };
 
   const checkHit = (ref: React.RefObject<HTMLDivElement | null>, point: { x: number; y: number }) => {
     if (!ref.current) return false;
@@ -71,19 +79,51 @@ export const Stage09: React.FC<StageProps> = ({
     [hasLeftBar, hasRightBar]
   );
 
-  // クリックされた画面座標を、ステージ中央基準の相対座標 (x, y) に変換するヘルパー
-  const toStageCenterOffset = (clientX: number, clientY: number) => {
-    if (!containerRef.current) {
-      return { x: clientX - window.innerWidth / 2, y: clientY - window.innerHeight / 2 };
+  // 縦棒（bar）と点（dot）を重ねて「！」に再結合する判定
+  const tryMergeParts = (draggedPart: FloatingPart, dropPoint: { x: number; y: number }): boolean => {
+    if (draggedPart.type !== 'bar' && draggedPart.type !== 'dot') return false;
+
+    const targetType = draggedPart.type === 'bar' ? 'dot' : 'bar';
+    const MERGE_DISTANCE = 52;
+
+    for (const candidate of parts) {
+      if (candidate.used || candidate.id === draggedPart.id || candidate.type !== targetType) {
+        continue;
+      }
+
+      const el = partElementsRef.current.get(candidate.id);
+      if (!el) continue;
+
+      const rect = el.getBoundingClientRect();
+      const centerX = rect.left + rect.width / 2;
+      const centerY = rect.top + rect.height / 2;
+      const dist = Math.hypot(dropPoint.x - centerX, dropPoint.y - centerY);
+
+      if (dist <= MERGE_DISTANCE) {
+        const mergedPos = toStageCenterOffset(centerX, centerY);
+        setParts((prev) => {
+          const remaining = prev.filter(
+            (p) => p.id !== draggedPart.id && p.id !== candidate.id
+          );
+          return [
+            ...remaining,
+            {
+              id: `merged-excl-${Date.now()}-${Math.random()}`,
+              type: 'exclamation',
+              label: '！',
+              initialX: mergedPos.x,
+              initialY: mergedPos.y,
+              used: false,
+            },
+          ];
+        });
+        return true;
+      }
     }
-    const rect = containerRef.current.getBoundingClientRect();
-    return {
-      x: clientX - (rect.left + rect.width / 2),
-      y: clientY - (rect.top + rect.height / 2),
-    };
+    return false;
   };
 
-  // ヘッダー左上の「！」をステージ内に引き込んだとき、分解可能なパーツとして取り込む
+  // ヘッダー左上の「！」をステージ内に引き込んだときの処理
   useEffect(() => {
     if (!onHeaderExclamationDrop) return;
     onHeaderExclamationDrop((point) => {
@@ -112,18 +152,18 @@ export const Stage09: React.FC<StageProps> = ({
     setParts((prev) => [
       ...prev,
       {
-        id: 'title-bar',
+        id: `title-bar-${Date.now()}`,
         type: 'bar',
         label: '|',
-        initialX: pos.x - 22,
+        initialX: pos.x - 24,
         initialY: pos.y + 10,
         used: false,
       },
       {
-        id: 'title-dot',
+        id: `title-dot-${Date.now()}`,
         type: 'dot',
         label: '・',
-        initialX: pos.x + 22,
+        initialX: pos.x + 24,
         initialY: pos.y + 38,
         used: false,
       },
@@ -140,18 +180,18 @@ export const Stage09: React.FC<StageProps> = ({
       return [
         ...others,
         {
-          id: `${id}-bar`,
+          id: `${id}-bar-${Date.now()}`,
           type: 'bar',
           label: '|',
-          initialX: pos.x - 22,
+          initialX: pos.x - 24,
           initialY: pos.y - 10,
           used: false,
         },
         {
-          id: `${id}-dot`,
+          id: `${id}-dot-${Date.now()}`,
           type: 'dot',
           label: '・',
-          initialX: pos.x + 22,
+          initialX: pos.x + 24,
           initialY: pos.y + 28,
           used: false,
         },
@@ -175,7 +215,7 @@ export const Stage09: React.FC<StageProps> = ({
         userSelect: 'none',
       }}
     >
-      {/* 問題文エリア（テキストのすぐ隣にインラインで「！」を配置して位置ずれを防止） */}
+      {/* 問題文エリア */}
       <div
         style={{
           fontSize: '42px',
@@ -215,7 +255,7 @@ export const Stage09: React.FC<StageProps> = ({
           color: isSolved ? '#2ed573' : '#ffffff',
         }}
       >
-        {/* 絶対値の左の縦棒スロット（枠線なし） */}
+        {/* 絶対値の左の縦棒スロット */}
         <div
           ref={leftBarTargetRef}
           style={{
@@ -240,7 +280,7 @@ export const Stage09: React.FC<StageProps> = ({
 
         <span>-3</span>
 
-        {/* 絶対値の右の縦棒スロット（枠線なし） */}
+        {/* 絶対値の右の縦棒スロット */}
         <div
           ref={rightBarTargetRef}
           style={{
@@ -266,9 +306,9 @@ export const Stage09: React.FC<StageProps> = ({
         <span style={{ marginLeft: '20px' }}>+ 1 = 4</span>
       </div>
 
-      {/* 操作ガイド */}
-      <div style={{ marginTop: '72px', fontSize: '15px', color: '#747d8c' }}>
-        ※「！」はダブルクリックで分解できます
+      {/* 操作ガイド（Stage 10 と文章を統一） */}
+      <div style={{ marginTop: '72px', fontSize: '16px', color: '#747d8c' }}>
+        ※記号はダブルクリックで分解、パーツ同士を重ねると再結合できる
       </div>
 
       {/* 分解後・およびヘッダーから持ってきた自由移動パーツ群 */}
@@ -277,10 +317,18 @@ export const Stage09: React.FC<StageProps> = ({
           !part.used && (
             <motion.div
               key={part.id}
+              ref={(el) => {
+                if (el) {
+                  partElementsRef.current.set(part.id, el);
+                } else {
+                  partElementsRef.current.delete(part.id);
+                }
+              }}
               drag
               dragMomentum={false}
-              initial={{ x: part.initialX, y: part.initialY, scale: 0.8 }}
+              initial={{ x: part.initialX, y: part.initialY, scale: 0.5 }}
               animate={{ scale: 1 }}
+              transition={{ type: 'spring', stiffness: 350, damping: 22 }}
               whileHover={{ scale: 1.3, cursor: 'grab' }}
               whileDrag={{ scale: 1.4, cursor: 'grabbing', zIndex: 80 }}
               onDoubleClick={(e) => {
@@ -293,7 +341,9 @@ export const Stage09: React.FC<StageProps> = ({
                   setParts((prev) =>
                     prev.map((p) => (p.id === part.id ? { ...p, used: true } : p))
                   );
+                  return;
                 }
+                tryMergeParts(part, info.point);
               }}
               style={{
                 position: 'absolute',

@@ -5,6 +5,7 @@ import { Stage03 } from '../stages/Stage03';
 import { Stage04 } from '../stages/Stage04';
 import { Stage05 } from '../stages/Stage05';
 import { Stage09 } from '../stages/Stage09';
+import { Stage10 } from '../stages/Stage10';
 
 export const STAGES: StageDefinition[] = [
   {
@@ -42,5 +43,11 @@ export const STAGES: StageDefinition[] = [
     title: 'Stage 9: 分解と絶対値',
     author: 'koyamauti',
     component: Stage09,
+  },
+  {
+    id: 'stage-10',
+    title: 'Stage 10: 絶対値と階乗と小数点と・・・',
+    author: 'koyamauti',
+    component: Stage10,
   },
 ];
