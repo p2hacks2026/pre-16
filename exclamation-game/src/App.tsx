@@ -2,10 +2,12 @@ import { useCallback, useEffect, useRef, useState, type ChangeEvent } from 'reac
 import { motion } from 'framer-motion';
 import { GameViewport } from './core/GameViewport';
 import { STAGES } from './core/stageRegistry';
+import { StartScreen } from './components/StartScreen';
 import { notifyStageAdvanced, subscribeStageAdvanced } from './realtime/stageProgress';
 
 export function App() {
   const isDev = import.meta.env.DEV;
+  const [isStarted, setIsStarted] = useState(false);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [status, setStatus] = useState<'playing' | 'clear' | 'fail'>('playing');
   const [clearMessage, setClearMessage] = useState<string | null>(null);
@@ -17,6 +19,7 @@ export function App() {
   // ヘッダー左上の「！」の状態管理
   const [headerUsed, setHeaderUsed] = useState(false);
   const [headerRotated, setHeaderRotated] = useState(false);
+  const [isHeaderDragging, setIsHeaderDragging] = useState(false);
   const isDraggingRef = useRef(false);
   const playerNameRef = useRef(import.meta.env.VITE_PLAYER_NAME?.trim() || 'anonymous');
   const noticeTimerRef = useRef<number | null>(null);
@@ -29,7 +32,27 @@ export function App() {
   const resetHeaderExclamation = () => {
     setHeaderUsed(false);
     setHeaderRotated(false);
+    setIsHeaderDragging(false);
     isDraggingRef.current = false;
+  };
+
+  const handleStartGame = (stageIndex = 0) => {
+    setCurrentIndex(stageIndex);
+    setStatus('playing');
+    setClearMessage(null);
+    setShowHint(false);
+    resetHeaderExclamation();
+    setRetryKey((prev) => prev + 1);
+    setIsStarted(true);
+  };
+
+  const handleReturnToTitle = () => {
+    setStatus('playing');
+    setClearMessage(null);
+    setShowHint(false);
+    resetHeaderExclamation();
+    dropHandlerRef.current = null;
+    setIsStarted(false);
   };
 
   const handleClear = (subMessage?: string) => {
@@ -79,6 +102,7 @@ export function App() {
     []
   );
 
+  return !isStarted ? (
   useEffect(() => {
     const unsubscribe = subscribeStageAdvanced((payload) => {
       console.log('ステージ進行:', payload);
@@ -111,6 +135,10 @@ export function App() {
 
   return (
     <GameViewport>
+      <StartScreen onStartGame={handleStartGame} />
+    </GameViewport>
+  ) : (
+    <GameViewport isDragging={isHeaderDragging}>
       {/* 上部ステータスバー */}
       <div
         style={{
@@ -138,6 +166,7 @@ export function App() {
                 dragMomentum={false}
                 onDragStart={() => {
                   isDraggingRef.current = true;
+                  setIsHeaderDragging(true);
                 }}
                 onClick={() => {
                   if (!isDraggingRef.current) {
@@ -154,6 +183,7 @@ export function App() {
                       setHeaderUsed(true);
                     }
                   }
+                  setIsHeaderDragging(false);
                   setTimeout(() => {
                     isDraggingRef.current = false;
                   }, 50);
@@ -216,6 +246,12 @@ export function App() {
             style={{ padding: '6px 14px', backgroundColor: '#2f3542', color: '#fff', border: '1px solid #57606f', borderRadius: '4px', cursor: 'pointer' }}
           >
             やり直す (R)
+          </button>
+          <button
+            onClick={handleReturnToTitle}
+            style={{ padding: '6px 14px', backgroundColor: '#2f3542', color: '#a4b0be', border: '1px solid #57606f', borderRadius: '4px', cursor: 'pointer' }}
+          >
+            タイトル
           </button>
         </div>
       </div>
