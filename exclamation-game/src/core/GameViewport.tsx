@@ -1,4 +1,4 @@
-import React, { createContext, useContext } from 'react';
+import React, { createContext, useContext, useMemo } from 'react';
 
 interface GameViewportProps {
   children: React.ReactNode;
@@ -28,43 +28,7 @@ interface GameViewportContextValue {
 
 const GameViewportContext = createContext<GameViewportContextValue | null>(null);
 
-const contextValue: GameViewportContextValue = {
-  scale: 1,
-  getDragClientPoint: (_event, point) => point,
-  toStageCenterOffset: (container, clientX, clientY) => {
-    if (!container) return { x: clientX, y: clientY };
-    const rect = container.getBoundingClientRect();
-    return {
-      x: clientX - rect.left - rect.width / 2,
-      y: clientY - rect.top - rect.height / 2,
-    };
-  },
-};
-
 export const useGameViewport = (): GameViewportContextValue => {
-  const context = useContext(GameViewportContext);
-  if (!context) {
-    throw new Error('useGameViewport must be used within GameViewport');
-  }
-  return context;
-};
-
-interface GameViewportContextValue {
-  scale: number;
-  getDragClientPoint: (
-    _event: unknown,
-    point: { x: number; y: number }
-  ) => { x: number; y: number };
-  toStageCenterOffset: (
-    container: HTMLElement | null,
-    clientX: number,
-    clientY: number
-  ) => { x: number; y: number };
-}
-
-const GameViewportContext = createContext<GameViewportContextValue | null>(null);
-
-export const useGameViewport = () => {
   const context = useContext(GameViewportContext);
   if (!context) {
     throw new Error('useGameViewport must be used within GameViewport');
