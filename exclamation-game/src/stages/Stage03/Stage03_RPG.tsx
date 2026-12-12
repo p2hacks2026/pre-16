@@ -40,6 +40,11 @@ const EXCLAMATION_MARKS: Record<string, number> = {
   'ー': 4,
 };
 
+const SHAKE_DISTANCE_THRESHOLD = 10;
+const QUESTION_TO_EXCLAMATION_SHAKES = 6;
+
+const isQuestionMark = (char: string): boolean => char === '?' || char === '？';
+
 function getExclamationWeapon(count: number, singleMark: string): string {
   if (count >= 9) return '‼‼';
   if (count >= 5) return '‼!';
@@ -101,36 +106,41 @@ export const Stage03: React.FC<StageProps> = ({ onClear, onFail, setHint }) => {
     setStatusText(text.replace(/[!！]/g, ''));
   };
 
+  const transformDraggedQuestionMark = (dragState: typeof dragStateRef.current) => {
+    if (!isQuestionMark(dragState.char) || dragState.transformed) return;
+
+    dragState.char = dragState.char === '？' ? '！' : '!';
+    dragState.transformed = true;
+
+    updateStatus('激しく振ったことで記号が伸びて感嘆符に変化した。そのままスロットへ入れよう。');
+
+    if (dragState.source === 'slot') {
+      setPlayer((prev) => ({
+        ...prev,
+        weapon: dragState.char,
+        weaponAtk: WEAPON_DATA[dragState.char].atk,
+        weaponCount: 1,
+      }));
+    }
+  };
+
   // 画面全体でドラッグ中のマウスの動き（振り）を監視
   useEffect(() => {
     const handleGlobalDragOver = (event: DragEvent) => {
       event.preventDefault();
       const ds = dragStateRef.current;
 
-      if ((ds.char === '?' || ds.char === '？') && !ds.transformed) {
+      if (isQuestionMark(ds.char) && !ds.transformed) {
         const dx = event.clientX - ds.lastX;
 
-        if (Math.abs(dx) > 15) {
+        if (Math.abs(dx) > SHAKE_DISTANCE_THRESHOLD) {
           const currentDir = dx > 0 ? 1 : -1;
 
           if (ds.lastDir !== 0 && currentDir !== ds.lastDir) {
             ds.shakeCount++;
 
-            if (ds.shakeCount >= 10) {
-              const isFullWidth = ds.char === '？';
-              ds.char = isFullWidth ? '！' : '!';
-              ds.transformed = true;
-
-              updateStatus('激しく振ったことで記号が伸びて感嘆符に変化した。そのままスロットへ入れよう。');
-
-              if (ds.source === 'slot') {
-                setPlayer((prev) => ({
-                  ...prev,
-                  weapon: ds.char,
-                  weaponAtk: WEAPON_DATA[ds.char].atk,
-                  weaponCount: 1,
-                }));
-              }
+            if (ds.shakeCount >= QUESTION_TO_EXCLAMATION_SHAKES) {
+              transformDraggedQuestionMark(ds);
             }
           }
           ds.lastDir = currentDir;
@@ -254,6 +264,15 @@ export const Stage03: React.FC<StageProps> = ({ onClear, onFail, setHint }) => {
 
     if (player.hp <= 0) return;
     if (ds.source === 'slot') return;
+
+    if (isQuestionMark(ds.char) && !ds.transformed) {
+      if (ds.shakeCount >= QUESTION_TO_EXCLAMATION_SHAKES) {
+        transformDraggedQuestionMark(ds);
+      } else {
+        updateStatus(`「${ds.char}」はまだ伸びきっていない。左右に振って感嘆符へ変えよう。`);
+        return;
+      }
+    }
 
     const finalChar = ds.char;
     const originalChar = ds.originalChar;
