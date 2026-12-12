@@ -42,7 +42,7 @@ export const Stage13: React.FC<StageProps> = ({
 
   useEffect(() => {
     setHint(
-      '鍵穴は逆さまの「i」の形をしています。①扉のプレート「SECURiTY」の「i」と、②左上の「!」を180度回転させた「i」を左右の鍵穴に差し込み、最後に鍵穴をクリックして回そう！'
+      '鍵穴に「i」を差し込んで回すと扉が開くぞ！「i」は画面上の「SECURiTY」の文字や、「！」から作れるぞ。'
     );
   }, [setHint]);
 

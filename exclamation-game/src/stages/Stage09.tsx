@@ -30,7 +30,7 @@ export const Stage09: React.FC<StageProps> = ({
   const [parts, setParts] = useState<FloatingPart[]>([]);
 
   useEffect(() => {
-    setHint('負の数を正の数に変える記号といえば？「！」をダブルクリックすると縦棒と点に分解できます（左上も忘れずに）。');
+    setHint('負の数を正の数に変える記号といえば？「！」をダブルクリックすると縦棒と点に分解できるぞ！');
   }, [setHint]);
 
   // 左右両方の縦棒が入ったら |-3| + 1 = 4 が成立してクリア
