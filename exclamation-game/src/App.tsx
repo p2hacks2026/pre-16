@@ -6,12 +6,27 @@ import { StartScreen } from './components/StartScreen';
 import { notifyStageAdvanced, subscribeStageAdvanced } from './realtime/stageProgress';
 
 const CLEARED_STAGES_STORAGE_KEY = 'exclamation-game-cleared-stages';
+const BGM_ENABLED_STORAGE_KEY = 'exclamation-game-bgm-enabled';
+const BGM_VOLUME_STORAGE_KEY = 'exclamation-game-bgm-volume';
+const DEFAULT_BGM_VOLUME = 0.5;
 
 interface AppContentProps {
   setIsHeaderDragging: (isDragging: boolean) => void;
+  isBgmEnabled: boolean;
+  bgmVolume: number;
+  onBgmPlaybackChange: (shouldPlay: boolean) => void;
+  onToggleBgm: () => void;
+  onBgmVolumeChange: (volume: number) => void;
 }
 
-function AppContent({ setIsHeaderDragging }: AppContentProps) {
+function AppContent({
+  setIsHeaderDragging,
+  isBgmEnabled,
+  bgmVolume,
+  onBgmPlaybackChange,
+  onToggleBgm,
+  onBgmVolumeChange,
+}: AppContentProps) {
   const { getDragClientPoint } = useGameViewport();
   const isDev = import.meta.env.DEV;
   const [isStarted, setIsStarted] = useState(false);
@@ -57,6 +72,7 @@ function AppContent({ setIsHeaderDragging }: AppContentProps) {
   };
 
   const handleStartGame = (stageIndex = 0) => {
+    onBgmPlaybackChange(isBgmEnabled && STAGES[stageIndex].backgroundMusic !== false);
     setCurrentIndex(stageIndex);
     setStatus('playing');
     setClearMessage(null);
@@ -67,6 +83,7 @@ function AppContent({ setIsHeaderDragging }: AppContentProps) {
   };
 
   const handleReturnToTitle = () => {
+    onBgmPlaybackChange(isBgmEnabled);
     setStatus('playing');
     setClearMessage(null);
     setShowHint(false);
@@ -109,6 +126,7 @@ function AppContent({ setIsHeaderDragging }: AppContentProps) {
   };
 
   const jumpToStage = (index: number) => {
+    onBgmPlaybackChange(isBgmEnabled && STAGES[index].backgroundMusic !== false);
     setStatus('playing');
     setClearMessage(null);
     setShowHint(false);
@@ -118,11 +136,13 @@ function AppContent({ setIsHeaderDragging }: AppContentProps) {
   };
 
   const handleNext = () => {
+    const nextIndex = (currentIndex + 1) % STAGES.length;
+    onBgmPlaybackChange(isBgmEnabled && STAGES[nextIndex].backgroundMusic !== false);
     setStatus('playing');
     setClearMessage(null);
     setShowHint(false);
     resetHeaderExclamation();
-    setCurrentIndex((prev) => (prev + 1) % STAGES.length);
+    setCurrentIndex(nextIndex);
   };
 
   const handleStageSelect = (event: ChangeEvent<HTMLSelectElement>) => {
@@ -174,6 +194,10 @@ function AppContent({ setIsHeaderDragging }: AppContentProps) {
         onStartGame={handleStartGame}
         clearedStageIds={clearedStageIds}
         onResetClearedStages={handleResetClearedStages}
+        isBgmEnabled={isBgmEnabled}
+        onToggleBgm={onToggleBgm}
+        bgmVolume={bgmVolume}
+        onBgmVolumeChange={onBgmVolumeChange}
       />
     );
   }
@@ -372,10 +396,108 @@ function AppContent({ setIsHeaderDragging }: AppContentProps) {
 
 export function App() {
   const [isHeaderDragging, setIsHeaderDragging] = useState(false);
+  const [isBgmEnabled, setIsBgmEnabled] = useState(() => {
+    try {
+      return window.localStorage.getItem(BGM_ENABLED_STORAGE_KEY) !== 'false';
+    } catch (error) {
+      console.error('[background-music] Failed to load BGM preference:', error);
+      return true;
+    }
+  });
+  const [bgmVolume, setBgmVolume] = useState(() => {
+    try {
+      const savedVolume = window.localStorage.getItem(BGM_VOLUME_STORAGE_KEY);
+      if (savedVolume === null) return DEFAULT_BGM_VOLUME;
+
+      const parsedVolume = Number(savedVolume);
+      if (!Number.isFinite(parsedVolume)) {
+        console.error('[background-music] Invalid saved BGM volume:', savedVolume);
+        return DEFAULT_BGM_VOLUME;
+      }
+
+      return Math.max(0, Math.min(1, parsedVolume));
+    } catch (error) {
+      console.error('[background-music] Failed to load BGM volume:', error);
+      return DEFAULT_BGM_VOLUME;
+    }
+  });
+  const bgmRef = useRef<HTMLAudioElement>(null);
+
+  useEffect(() => {
+    if (bgmRef.current) {
+      bgmRef.current.volume = bgmVolume;
+    }
+  }, [bgmVolume]);
+
+  const handleBgmPlaybackChange = useCallback((shouldPlay: boolean) => {
+    const audio = bgmRef.current;
+    if (!audio) return;
+    if (!shouldPlay) {
+      audio.pause();
+      return;
+    }
+
+    void audio.play().catch((error: unknown) => {
+      if (error instanceof DOMException && error.name === 'NotAllowedError') return;
+      console.error('[background-music] Failed to play BGM:', error);
+    });
+  }, []);
+
+  useEffect(() => {
+    handleBgmPlaybackChange(isBgmEnabled);
+  }, [handleBgmPlaybackChange, isBgmEnabled]);
+
+  const handleToggleBgm = () => {
+    if (isBgmEnabled && bgmRef.current?.paused) {
+      handleBgmPlaybackChange(true);
+      return;
+    }
+
+    const nextIsBgmEnabled = !isBgmEnabled;
+    setIsBgmEnabled(nextIsBgmEnabled);
+    try {
+      window.localStorage.setItem(BGM_ENABLED_STORAGE_KEY, String(nextIsBgmEnabled));
+    } catch (error) {
+      console.error('[background-music] Failed to save BGM preference:', error);
+    }
+    handleBgmPlaybackChange(nextIsBgmEnabled);
+  };
+
+  const handleBgmVolumeChange = (volume: number) => {
+    if (!Number.isFinite(volume)) {
+      console.error('[background-music] Ignored invalid BGM volume:', volume);
+      return;
+    }
+
+    const nextVolume = Math.max(0, Math.min(1, volume));
+    setBgmVolume(nextVolume);
+    if (bgmRef.current) {
+      bgmRef.current.volume = nextVolume;
+    }
+    try {
+      window.localStorage.setItem(BGM_VOLUME_STORAGE_KEY, String(nextVolume));
+    } catch (error) {
+      console.error('[background-music] Failed to save BGM volume:', error);
+    }
+  };
 
   return (
     <GameViewport isDragging={isHeaderDragging}>
-      <AppContent setIsHeaderDragging={setIsHeaderDragging} />
+      <AppContent
+        setIsHeaderDragging={setIsHeaderDragging}
+        isBgmEnabled={isBgmEnabled}
+        bgmVolume={bgmVolume}
+        onBgmPlaybackChange={handleBgmPlaybackChange}
+        onToggleBgm={handleToggleBgm}
+        onBgmVolumeChange={handleBgmVolumeChange}
+      />
+      <audio
+        ref={bgmRef}
+        src="/audio/Arranging_the_Pieces.mp3"
+        loop
+        preload="auto"
+        style={{ display: 'none' }}
+      />
     </GameViewport>
   );
 }

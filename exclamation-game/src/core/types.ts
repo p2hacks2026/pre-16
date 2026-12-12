@@ -17,4 +17,5 @@ export interface StageDefinition {
   title: string;
   author: string; // 担当者名
   component: React.FC<StageProps>;
+  backgroundMusic?: boolean;
 }
