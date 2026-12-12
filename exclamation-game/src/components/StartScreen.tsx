@@ -4,9 +4,15 @@ import { STAGES } from '../core/stageRegistry';
 
 interface StartScreenProps {
   onStartGame: (stageIndex?: number) => void;
+  clearedStageIds: string[];
+  onResetClearedStages: () => void;
 }
 
-export const StartScreen: React.FC<StartScreenProps> = ({ onStartGame }) => {
+export const StartScreen: React.FC<StartScreenProps> = ({
+  onStartGame,
+  clearedStageIds,
+  onResetClearedStages,
+}) => {
   const [showStageGrid, setShowStageGrid] = useState(false);
 
   // 「M!X」中央の「！」のインタラクション状態
@@ -16,6 +22,7 @@ export const StartScreen: React.FC<StartScreenProps> = ({ onStartGame }) => {
   const [hasMoved, setHasMoved] = useState(false);
   const [isRedActivated, setIsRedActivated] = useState(false);
 
+  const isAllCleared = clearedStageIds.length === STAGES.length;
   const isDraggingRef = useRef(false);
   const playBtnRef = useRef<HTMLButtonElement>(null);
 
@@ -64,7 +71,7 @@ export const StartScreen: React.FC<StartScreenProps> = ({ onStartGame }) => {
         backgroundColor: '#16161a',
         // 『Q』風の黒板・方眼グリッド背景
         backgroundImage:
-          'linear-gradient(rgba(255,255,255,0.03) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.03) 1px, transparent 1px)',
+          'linear-gradient(rgba(255,255,255,0.06) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.06) 1px, transparent 1px)',
         backgroundSize: '40px 40px',
         fontFamily: '"Helvetica Neue", Arial, "Hiragino Kaku Gothic ProN", sans-serif',
       }}
@@ -77,11 +84,13 @@ export const StartScreen: React.FC<StartScreenProps> = ({ onStartGame }) => {
               position: 'relative',
               padding: '28px 52px',
               borderRadius: '32px',
-              border: `4px solid ${isRedActivated ? '#ff4757' : '#f5f6fa'}`,
+              border: `4px solid ${isAllCleared ? '#ffd700' : isRedActivated ? '#ff4757' : '#f5f6fa'}`,
               backgroundColor: '#1a1a20',
-              boxShadow: isRedActivated
-                ? '0 12px 36px rgba(255, 71, 87, 0.28)'
-                : '0 12px 32px rgba(0, 0, 0, 0.45)',
+              boxShadow: isAllCleared
+                ? '0 0 0 3px rgba(255, 215, 0, 0.28), 0 0 30px rgba(255, 215, 0, 0.42), 0 12px 32px rgba(0, 0, 0, 0.45)'
+                : isRedActivated
+                  ? '0 12px 36px rgba(255, 71, 87, 0.28)'
+                  : '0 12px 32px rgba(0, 0, 0, 0.45)',
               transition: 'border-color 0.25s ease, box-shadow 0.25s ease',
               marginBottom: '26px',
               display: 'flex',
@@ -89,6 +98,28 @@ export const StartScreen: React.FC<StartScreenProps> = ({ onStartGame }) => {
               justifyContent: 'center',
             }}
           >
+            {isAllCleared && (
+              <span
+                style={{
+                  position: 'absolute',
+                  top: '-18px',
+                  left: '50%',
+                  transform: 'translateX(-50%)',
+                  padding: '6px 16px',
+                  borderRadius: '20px',
+                  border: '1px solid #fff1a8',
+                  backgroundColor: '#ffd700',
+                  boxShadow: '0 0 18px rgba(255, 215, 0, 0.7)',
+                  color: '#16161a',
+                  fontSize: '13px',
+                  fontWeight: '900',
+                  letterSpacing: '2px',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                👑 ALL CLEAR!
+              </span>
+            )}
             {/* メインタイトル「M!X」 */}
             <div
               style={{
@@ -135,6 +166,19 @@ export const StartScreen: React.FC<StartScreenProps> = ({ onStartGame }) => {
                   <motion.div
                     drag
                     dragMomentum={false}
+                    animate={
+                      isDraggingExcl
+                        ? { rotate: 0, scale: 1 }
+                        : { rotate: [0, -4, 4, -3, 0], scale: [1, 1.035, 1.035, 1.02, 1] }
+                    }
+                    transition={
+                      isDraggingExcl
+                        ? { duration: 0.15 }
+                        : {
+                            rotate: { duration: 0.55, repeat: Infinity, repeatDelay: 3.25, ease: 'easeInOut' },
+                            scale: { duration: 0.55, repeat: Infinity, repeatDelay: 3.25, ease: 'easeInOut' },
+                          }
+                    }
                     onDragStart={() => {
                       isDraggingRef.current = true;
                       setIsDraggingExcl(true);
@@ -265,7 +309,7 @@ export const StartScreen: React.FC<StartScreenProps> = ({ onStartGame }) => {
               marginBottom: '8px',
             }}
           >
-            画面内の「！」をすべて使え
+            画面内の「！」を使え
           </div>
           <div
             style={{
@@ -371,6 +415,17 @@ export const StartScreen: React.FC<StartScreenProps> = ({ onStartGame }) => {
           </div>
           <div
             style={{
+              fontSize: '13px',
+              fontWeight: 'bold',
+              letterSpacing: '2px',
+              color: '#2ed573',
+              marginBottom: '10px',
+            }}
+          >
+            CLEARED {String(clearedStageIds.length).padStart(2, '0')} / {String(STAGES.length).padStart(2, '0')}
+          </div>
+          <div
+            style={{
               fontSize: '30px',
               fontWeight: '900',
               letterSpacing: '4px',
@@ -398,69 +453,111 @@ export const StartScreen: React.FC<StartScreenProps> = ({ onStartGame }) => {
               marginBottom: '32px',
             }}
           >
-            {STAGES.map((stage, idx) => (
-              <motion.button
-                key={stage.id}
-                onClick={() => onStartGame(idx)}
-                whileHover={{
-                  scale: 1.06,
-                  backgroundColor: '#f5f6fa',
-                  color: '#16161a',
-                  borderColor: '#f5f6fa',
-                }}
-                whileTap={{ scale: 0.95 }}
-                title={stage.title}
-                style={{
-                  width: '108px',
-                  height: '108px',
-                  borderRadius: '12px',
-                  border: '2px solid #3a3a45',
-                  backgroundColor: '#1e1e24',
-                  color: '#f5f6fa',
-                  cursor: 'pointer',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: '6px',
-                  transition: 'background-color 0.15s ease, color 0.15s ease',
-                }}
-              >
-                <span style={{ fontSize: '28px', fontWeight: '900', lineHeight: 1 }}>
-                  {String(idx + 1).padStart(2, '0')}
-                </span>
-                <span
+            {STAGES.map((stage, idx) => {
+              const isCleared = clearedStageIds.includes(stage.id);
+              return (
+                <motion.button
+                  key={stage.id}
+                  onClick={() => onStartGame(idx)}
+                  whileHover={
+                    isCleared
+                      ? { scale: 1.06, backgroundColor: '#58e995', color: '#fff', borderColor: '#58e995' }
+                      : { scale: 1.06, backgroundColor: '#f5f6fa', color: '#16161a', borderColor: '#f5f6fa' }
+                  }
+                  whileTap={{ scale: 0.95 }}
+                  title={stage.title}
                   style={{
-                    fontSize: '10px',
-                    opacity: 0.7,
-                    maxWidth: '90px',
-                    overflow: 'hidden',
-                    textOverflow: 'ellipsis',
-                    whiteSpace: 'nowrap',
+                    position: 'relative',
+                    width: '108px',
+                    height: '108px',
+                    borderRadius: '12px',
+                    border: `2px solid ${isCleared ? '#2ed573' : '#3a3a45'}`,
+                    backgroundColor: isCleared ? '#2ed573' : '#1e1e24',
+                    color: '#f5f6fa',
+                    cursor: 'pointer',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: '6px',
+                    transition: 'background-color 0.15s ease, color 0.15s ease',
                   }}
                 >
-                  {stage.title}
-                </span>
-              </motion.button>
-            ))}
+                  {isCleared && (
+                    <span
+                      aria-label="クリア済み"
+                      style={{
+                        position: 'absolute',
+                        top: '7px',
+                        right: '7px',
+                        width: '19px',
+                        height: '19px',
+                        borderRadius: '50%',
+                        backgroundColor: '#fff',
+                        color: '#2ed573',
+                        boxShadow: '0 0 10px rgba(255, 255, 255, 0.8)',
+                        fontSize: '14px',
+                        fontWeight: '900',
+                        lineHeight: '19px',
+                      }}
+                    >
+                      !
+                    </span>
+                  )}
+                  <span style={{ fontSize: '28px', fontWeight: '900', lineHeight: 1 }}>
+                    {String(idx + 1).padStart(2, '0')}
+                  </span>
+                  <span
+                    style={{
+                      fontSize: '10px',
+                      opacity: 0.7,
+                      maxWidth: '90px',
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    {stage.title}
+                  </span>
+                </motion.button>
+              );
+            })}
           </div>
 
-          <button
-            onClick={() => setShowStageGrid(false)}
-            style={{
-              padding: '10px 28px',
-              fontSize: '13px',
-              fontWeight: 'bold',
-              letterSpacing: '2px',
-              borderRadius: '6px',
-              border: '1px solid #57606f',
-              backgroundColor: 'transparent',
-              color: '#a4b0be',
-              cursor: 'pointer',
-            }}
-          >
-            ← BACK
-          </button>
+          <div style={{ display: 'flex', justifyContent: 'space-between', width: '100%' }}>
+            <button
+              onClick={() => setShowStageGrid(false)}
+              style={{
+                padding: '10px 28px',
+                fontSize: '13px',
+                fontWeight: 'bold',
+                letterSpacing: '2px',
+                borderRadius: '6px',
+                border: '1px solid #57606f',
+                backgroundColor: 'transparent',
+                color: '#a4b0be',
+                cursor: 'pointer',
+              }}
+            >
+              ← BACK
+            </button>
+            <button
+              onClick={onResetClearedStages}
+              style={{
+                padding: '10px 18px',
+                fontSize: '12px',
+                fontWeight: 'bold',
+                letterSpacing: '2px',
+                borderRadius: '6px',
+                border: '1px solid #ff4757',
+                backgroundColor: 'transparent',
+                color: '#ff6b81',
+                cursor: 'pointer',
+              }}
+            >
+              RESET DATA
+            </button>
+          </div>
         </motion.div>
       )}
     </div>

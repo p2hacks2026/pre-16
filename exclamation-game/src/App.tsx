@@ -5,11 +5,27 @@ import { STAGES } from './core/stageRegistry';
 import { StartScreen } from './components/StartScreen';
 import { notifyStageAdvanced, subscribeStageAdvanced } from './realtime/stageProgress';
 
+const CLEARED_STAGES_STORAGE_KEY = 'exclamation-game-cleared-stages';
+
 function AppContent() {
   const { getDragClientPoint } = useGameViewport();
   const isDev = import.meta.env.DEV;
   const [isStarted, setIsStarted] = useState(false);
   const [currentIndex, setCurrentIndex] = useState(0);
+  const [clearedStageIds, setClearedStageIds] = useState<string[]>(() => {
+    try {
+      const savedStageIds: unknown = JSON.parse(
+        window.localStorage.getItem(CLEARED_STAGES_STORAGE_KEY) ?? '[]'
+      );
+      if (!Array.isArray(savedStageIds)) return [];
+      return [...new Set(savedStageIds.filter(
+        (id): id is string => typeof id === 'string' && STAGES.some((stage) => stage.id === id)
+      ))];
+    } catch (error) {
+      console.error('[stage-progress] Failed to load cleared stages:', error);
+      return [];
+    }
+  });
   const [status, setStatus] = useState<'playing' | 'clear' | 'fail'>('playing');
   const [clearMessage, setClearMessage] = useState<string | null>(null);
   const [hint, setHint] = useState('');
@@ -57,8 +73,24 @@ function AppContent() {
   };
 
   const handleClear = (subMessage?: string) => {
+    const nextClearedStageIds = [...new Set([...clearedStageIds, currentStage.id])];
+    try {
+      window.localStorage.setItem(CLEARED_STAGES_STORAGE_KEY, JSON.stringify(nextClearedStageIds));
+    } catch (error) {
+      console.error('[stage-progress] Failed to save cleared stage:', error);
+    }
+    setClearedStageIds(nextClearedStageIds);
     setClearMessage(subMessage ?? null);
     setStatus('clear');
+  };
+
+  const handleResetClearedStages = () => {
+    try {
+      window.localStorage.removeItem(CLEARED_STAGES_STORAGE_KEY);
+    } catch (error) {
+      console.error('[stage-progress] Failed to reset cleared stages:', error);
+    }
+    setClearedStageIds([]);
   };
 
   const handleFail = () => {
@@ -103,7 +135,6 @@ function AppContent() {
     []
   );
 
-  return !isStarted ? (
   useEffect(() => {
     const unsubscribe = subscribeStageAdvanced((payload) => {
       console.log('ステージ進行:', payload);
@@ -134,11 +165,19 @@ function AppContent() {
     });
   }, [currentIndex]);
 
+  if (!isStarted) {
+    return (
+      <GameViewport>
+        <StartScreen
+          onStartGame={handleStartGame}
+          clearedStageIds={clearedStageIds}
+          onResetClearedStages={handleResetClearedStages}
+        />
+      </GameViewport>
+    );
+  }
+
   return (
-    <GameViewport>
-      <StartScreen onStartGame={handleStartGame} />
-    </GameViewport>
-  ) : (
     <GameViewport isDragging={isHeaderDragging}>
       {/* 上部ステータスバー */}
       <div
@@ -326,7 +365,7 @@ function AppContent() {
           </div>
         </div>
       )}
-    </>
+    </GameViewport>
   );
 }
 
