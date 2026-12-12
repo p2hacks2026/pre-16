@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
+import { useGameViewport } from '../core/GameViewport';
 import type { StageProps } from '../core/types';
 
 interface FloatingPart {
@@ -17,6 +18,7 @@ export const Stage12: React.FC<StageProps> = ({
   setHint,
   onHeaderExclamationDrop,
 }) => {
+  const { scale, getDragClientPoint, toStageCenterOffset: toViewportStageCenterOffset } = useGameViewport();
   const containerRef = useRef<HTMLDivElement>(null);
   const partElementsRef = useRef<Map<string, HTMLDivElement>>(new Map());
 
@@ -51,32 +53,30 @@ export const Stage12: React.FC<StageProps> = ({
     }
   }, [isAllConnected, onClear]);
 
-  const toStageCenterOffset = (clientX: number, clientY: number) => {
-    if (!containerRef.current) {
-      return { x: clientX - window.innerWidth / 2, y: clientY - window.innerHeight / 2 };
-    }
-    const rect = containerRef.current.getBoundingClientRect();
-    return {
-      x: clientX - (rect.left + rect.width / 2),
-      y: clientY - (rect.top + rect.height / 2),
-    };
-  };
+  const toStageCenterOffset = useCallback(
+    (clientX: number, clientY: number) =>
+      toViewportStageCenterOffset(containerRef.current, clientX, clientY),
+    [toViewportStageCenterOffset]
+  );
 
-  const checkHit = (
-    ref: React.RefObject<HTMLDivElement | null>,
-    point: { x: number; y: number },
-    padX = 32,
-    padY = 36
-  ) => {
-    if (!ref.current) return false;
-    const rect = ref.current.getBoundingClientRect();
-    return (
-      point.x >= rect.left - padX &&
-      point.x <= rect.right + padX &&
-      point.y >= rect.top - padY &&
-      point.y <= rect.bottom + padY
-    );
-  };
+  const checkHit = useCallback(
+    (
+      ref: React.RefObject<HTMLDivElement | null>,
+      point: { x: number; y: number },
+      padX = 32,
+      padY = 36
+    ) => {
+      if (!ref.current) return false;
+      const rect = ref.current.getBoundingClientRect();
+      return (
+        point.x >= rect.left - padX * scale &&
+        point.x <= rect.right + padX * scale &&
+        point.y >= rect.top - padY * scale &&
+        point.y <= rect.bottom + padY * scale
+      );
+    },
+    [scale]
+  );
 
   // 1. 左ワイヤーの断線判定（90度回転した横棒 - が必要）
   const tryConnectLeftWire = useCallback(
@@ -87,7 +87,7 @@ export const Stage12: React.FC<StageProps> = ({
       }
       return false;
     },
-    [hasLeftWire]
+    [checkHit, hasLeftWire]
   );
 
   // 2. 電源マーク ⏻ の縦棒判定（未回転の縦棒 | が必要）
@@ -99,7 +99,7 @@ export const Stage12: React.FC<StageProps> = ({
       }
       return false;
     },
-    [hasPowerBar]
+    [checkHit, hasPowerBar]
   );
 
   // 3. 右ワイヤーの接点判定（点 ・ が必要）
@@ -111,7 +111,7 @@ export const Stage12: React.FC<StageProps> = ({
       }
       return false;
     },
-    [hasRightJoint]
+    [checkHit, hasRightJoint]
   );
 
   // 縦棒（bar）と点（dot）を重ねて「！」に再結合する判定
@@ -119,7 +119,7 @@ export const Stage12: React.FC<StageProps> = ({
     if (draggedPart.type !== 'bar' && draggedPart.type !== 'dot') return false;
 
     const targetType = draggedPart.type === 'bar' ? 'dot' : 'bar';
-    const MERGE_DISTANCE = 52;
+    const MERGE_DISTANCE = 52 * scale;
 
     for (const candidate of parts) {
       if (candidate.used || candidate.id === draggedPart.id || candidate.type !== targetType) {
@@ -180,7 +180,7 @@ export const Stage12: React.FC<StageProps> = ({
       return true;
     });
     return () => onHeaderExclamationDrop(null);
-  }, [onHeaderExclamationDrop]);
+  }, [onHeaderExclamationDrop, toStageCenterOffset]);
 
   // 問題文中の「！」をダブルクリックで分解
   const splitTitleExcl = (e: React.MouseEvent) => {
@@ -620,16 +620,17 @@ export const Stage12: React.FC<StageProps> = ({
                   splitFloatingExcl(part.id, e);
                 }
               }}
-              onDragEnd={(_e, info) => {
+              onDragEnd={(e, info) => {
+                const dropPoint = getDragClientPoint(e, info.point);
                 // 1. 棒パーツの接続判定（未回転なら電源マーク縦棒、90度回転なら左の横ワイヤー）
                 if (part.type === 'bar') {
-                  if (!part.isRotated && tryConnectPowerBar(info.point)) {
+                  if (!part.isRotated && tryConnectPowerBar(dropPoint)) {
                     setParts((prev) =>
                       prev.map((p) => (p.id === part.id ? { ...p, used: true } : p))
                     );
                     return;
                   }
-                  if (part.isRotated && tryConnectLeftWire(info.point)) {
+                  if (part.isRotated && tryConnectLeftWire(dropPoint)) {
                     setParts((prev) =>
                       prev.map((p) => (p.id === part.id ? { ...p, used: true } : p))
                     );
@@ -638,7 +639,7 @@ export const Stage12: React.FC<StageProps> = ({
                 }
 
                 // 2. 点パーツの接続判定（右ワイヤーの丸い接点）
-                if (part.type === 'dot' && tryConnectRightJoint(info.point)) {
+                if (part.type === 'dot' && tryConnectRightJoint(dropPoint)) {
                   setParts((prev) =>
                     prev.map((p) => (p.id === part.id ? { ...p, used: true } : p))
                   );
@@ -646,7 +647,7 @@ export const Stage12: React.FC<StageProps> = ({
                 }
 
                 // 3. パーツ同士を重ねて「！」に再結合
-                tryMergeParts(part, info.point);
+                tryMergeParts(part, dropPoint);
               }}
               style={{
                 position: 'absolute',

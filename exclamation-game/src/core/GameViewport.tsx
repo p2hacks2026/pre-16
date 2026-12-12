@@ -15,8 +15,7 @@ export const GameViewport: React.FC<GameViewportProps> = ({ children, isDragging
         width: '100vw',
         height: '100vh',
         display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
+        overflow: 'auto',
         backgroundColor: '#111111',
         overflow: 'auto', // 万が一画面が極端に小さい場合だけスクロール可能にする
       }}
@@ -34,7 +33,9 @@ export const GameViewport: React.FC<GameViewportProps> = ({ children, isDragging
           boxShadow: '0 20px 50px rgba(0,0,0,0.7)',
         }}
       >
-        {children}
+        <GameViewportContext.Provider value={contextValue}>
+          {children}
+        </GameViewportContext.Provider>
       </div>
     </div>
   );

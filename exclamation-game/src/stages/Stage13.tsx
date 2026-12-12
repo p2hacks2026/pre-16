@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
+import { useGameViewport } from '../core/GameViewport';
 import type { StageProps } from '../core/types';
 
 interface FloatingPart {
@@ -17,6 +18,7 @@ export const Stage13: React.FC<StageProps> = ({
   setHint,
   onHeaderExclamationDrop,
 }) => {
+  const { scale, getDragClientPoint, toStageCenterOffset: toViewportStageCenterOffset } = useGameViewport();
   const containerRef = useRef<HTMLDivElement>(null);
   const partElementsRef = useRef<Map<string, HTMLDivElement>>(new Map());
 
@@ -54,32 +56,30 @@ export const Stage13: React.FC<StageProps> = ({
     }
   }, [isDoorUnlocked, onClear]);
 
-  const toStageCenterOffset = (clientX: number, clientY: number) => {
-    if (!containerRef.current) {
-      return { x: clientX - window.innerWidth / 2, y: clientY - window.innerHeight / 2 };
-    }
-    const rect = containerRef.current.getBoundingClientRect();
-    return {
-      x: clientX - (rect.left + rect.width / 2),
-      y: clientY - (rect.top + rect.height / 2),
-    };
-  };
+  const toStageCenterOffset = useCallback(
+    (clientX: number, clientY: number) =>
+      toViewportStageCenterOffset(containerRef.current, clientX, clientY),
+    [toViewportStageCenterOffset]
+  );
 
-  const checkHit = (
-    ref: React.RefObject<HTMLDivElement | null>,
-    point: { x: number; y: number },
-    padX = 28,
-    padY = 36
-  ) => {
-    if (!ref.current) return false;
-    const rect = ref.current.getBoundingClientRect();
-    return (
-      point.x >= rect.left - padX &&
-      point.x <= rect.right + padX &&
-      point.y >= rect.top - padY &&
-      point.y <= rect.bottom + padY
-    );
-  };
+  const checkHit = useCallback(
+    (
+      ref: React.RefObject<HTMLDivElement | null>,
+      point: { x: number; y: number },
+      padX = 28,
+      padY = 36
+    ) => {
+      if (!ref.current) return false;
+      const rect = ref.current.getBoundingClientRect();
+      return (
+        point.x >= rect.left - padX * scale &&
+        point.x <= rect.right + padX * scale &&
+        point.y >= rect.top - padY * scale &&
+        point.y <= rect.bottom + padY * scale
+      );
+    },
+    [scale]
+  );
 
   // 逆さまの「i」を左右どちらかの鍵穴に差し込む判定
   const tryInsertKey = useCallback(
@@ -94,7 +94,7 @@ export const Stage13: React.FC<StageProps> = ({
       }
       return false;
     },
-    [leftInserted, rightInserted]
+    [checkHit, leftInserted, rightInserted]
   );
 
   // 縦棒（bar）と点（dot）を重ねて「！」に再結合する判定
@@ -102,7 +102,7 @@ export const Stage13: React.FC<StageProps> = ({
     if (draggedPart.type !== 'bar' && draggedPart.type !== 'dot') return false;
 
     const targetType = draggedPart.type === 'bar' ? 'dot' : 'bar';
-    const MERGE_DISTANCE = 52;
+    const MERGE_DISTANCE = 52 * scale;
 
     for (const candidate of parts) {
       if (candidate.used || candidate.id === draggedPart.id || candidate.type !== targetType) {
@@ -166,7 +166,7 @@ export const Stage13: React.FC<StageProps> = ({
       return true;
     });
     return () => onHeaderExclamationDrop(null);
-  }, [onHeaderExclamationDrop, tryInsertKey]);
+  }, [onHeaderExclamationDrop, toStageCenterOffset, tryInsertKey]);
 
   // プレート「SECURiTY」の「i」を引き抜く
   const detachPlateI = (e: React.MouseEvent) => {
@@ -552,9 +552,10 @@ export const Stage13: React.FC<StageProps> = ({
                   splitFloatingExcl(part.id, e);
                 }
               }}
-              onDragEnd={(_e, info) => {
+              onDragEnd={(e, info) => {
+                const dropPoint = getDragClientPoint(e, info.point);
                 // 逆さまの「i」のみ鍵穴に差し込める
-                if (part.type === 'exclamation' && part.isInverted && tryInsertKey(info.point)) {
+                if (part.type === 'exclamation' && part.isInverted && tryInsertKey(dropPoint)) {
                   setParts((prev) =>
                     prev.map((p) => (p.id === part.id ? { ...p, used: true } : p))
                   );
@@ -562,7 +563,7 @@ export const Stage13: React.FC<StageProps> = ({
                 }
 
                 // 分解したパーツ同士を重ねて「！」に再結合
-                tryMergeParts(part, info.point);
+                tryMergeParts(part, dropPoint);
               }}
               style={{
                 position: 'absolute',

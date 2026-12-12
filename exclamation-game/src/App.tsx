@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { motion } from 'framer-motion';
-import { GameViewport } from './core/GameViewport';
+import { GameViewport, useGameViewport } from './core/GameViewport';
 import { STAGES } from './core/stageRegistry';
 import { StartScreen } from './components/StartScreen';
 import { notifyStageAdvanced, subscribeStageAdvanced } from './realtime/stageProgress';
 
-export function App() {
+function AppContent() {
+  const { getDragClientPoint } = useGameViewport();
   const isDev = import.meta.env.DEV;
   const [isStarted, setIsStarted] = useState(false);
   const [currentIndex, setCurrentIndex] = useState(0);
@@ -176,9 +177,10 @@ export function App() {
                 animate={{ rotate: headerRotated ? 180 : 0 }}
                 whileHover={{ scale: 1.35, cursor: 'grab' }}
                 whileDrag={{ scale: 1.5, cursor: 'grabbing', zIndex: 300 }}
-                onDragEnd={(_e, info) => {
+                onDragEnd={(e, info) => {
                   if (dropHandlerRef.current) {
-                    const accepted = dropHandlerRef.current(info.point, headerRotated);
+                    const dropPoint = getDragClientPoint(e, info.point);
+                    const accepted = dropHandlerRef.current(dropPoint, headerRotated);
                     if (accepted) {
                       setHeaderUsed(true);
                     }
@@ -324,6 +326,14 @@ export function App() {
           </div>
         </div>
       )}
+    </>
+  );
+}
+
+export function App() {
+  return (
+    <GameViewport>
+      <AppContent />
     </GameViewport>
   );
 }
