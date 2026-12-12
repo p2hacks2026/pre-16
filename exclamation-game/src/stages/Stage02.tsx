@@ -23,6 +23,7 @@ export const Stage02: React.FC<StageProps> = ({ onClear, onFail, setHint }) => {
   const [answerCharIndex, setAnswerCharIndex] = useState(0);
   const [answerCurrentCode, setAnswerCurrentCode] = useState('');
   const [activePart, setActivePart] = useState<'－' | '・' | null>(null);
+  const [isCursorLit, setIsCursorLit] = useState(true);
 
   useEffect(() => {
     setHint('モは－・・、シは－・－');
@@ -47,6 +48,16 @@ export const Stage02: React.FC<StageProps> = ({ onClear, onFail, setHint }) => {
 
     return () => clearTimeout(timer);
   }, [incomingCharIndex, incomingCodeIndex]);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      setIsCursorLit((prev) => !prev);
+    }, 420);
+
+    return () => {
+      window.clearInterval(timer);
+    };
+  }, []);
 
   const pushSymbol = (symbol: '－' | '・') => {
     if (answerCharIndex >= TARGET_SEQUENCE.length) return;
@@ -90,6 +101,7 @@ export const Stage02: React.FC<StageProps> = ({ onClear, onFail, setHint }) => {
   const answeredText = TARGET_SEQUENCE.slice(0, answerCharIndex)
     .map((item) => item.char)
     .join('');
+  const isAnswerComplete = answerCharIndex >= TARGET_SEQUENCE.length;
 
   return (
     <div
@@ -191,6 +203,19 @@ export const Stage02: React.FC<StageProps> = ({ onClear, onFail, setHint }) => {
           )}
           {!answeredText && !answerCurrentCode && (
             <span style={{ color: '#57606f', fontSize: '20px', fontWeight: 'normal' }}>（未入力）</span>
+          )}
+          {!isAnswerComplete && (
+            <span
+              style={{
+                display: 'inline-block',
+                marginLeft: answeredText || answerCurrentCode ? '8px' : '6px',
+                color: isCursorLit ? '#f6e58d' : '#57606f',
+                textShadow: isCursorLit ? '0 0 10px rgba(246, 229, 141, 0.95)' : 'none',
+                transition: 'color 0.18s ease, text-shadow 0.18s ease',
+              }}
+            >
+              _
+            </span>
           )}
         </span>
       </div>
