@@ -8,6 +8,8 @@ interface StartScreenProps {
   onResetClearedStages: () => void;
   isBgmEnabled: boolean;
   onToggleBgm: () => void;
+  bgmVolume: number;
+  onBgmVolumeChange: (volume: number) => void;
 }
 
 export const StartScreen: React.FC<StartScreenProps> = ({
@@ -16,6 +18,8 @@ export const StartScreen: React.FC<StartScreenProps> = ({
   onResetClearedStages,
   isBgmEnabled,
   onToggleBgm,
+  bgmVolume,
+  onBgmVolumeChange,
 }) => {
   const [showStageGrid, setShowStageGrid] = useState(false);
 
@@ -564,53 +568,92 @@ export const StartScreen: React.FC<StartScreenProps> = ({
           </div>
         </motion.div>
       )}
-      <motion.button
-        onClick={onToggleBgm}
-        whileHover={{ scale: 1.08 }}
-        whileTap={{ scale: 0.92 }}
-        aria-label={isBgmEnabled ? 'BGMをオフにする' : 'BGMをオンにする'}
-        aria-pressed={isBgmEnabled}
-        title={isBgmEnabled ? 'BGMをオフにする' : 'BGMをオンにする'}
+      <div
         style={{
           position: 'absolute',
           bottom: '20px',
           left: '20px',
-          width: '48px',
-          height: '48px',
           display: 'flex',
           alignItems: 'center',
-          justifyContent: 'center',
-          padding: 0,
-          borderRadius: '50%',
-          border: `1px solid ${isBgmEnabled ? '#2ed573' : '#57606f'}`,
-          backgroundColor: '#1a1a20',
-          color: isBgmEnabled ? '#2ed573' : '#a4b0be',
-          cursor: 'pointer',
+          gap: '10px',
+          padding: '7px 12px 7px 7px',
+          borderRadius: '28px',
+          border: '1px solid #3a3a45',
+          backgroundColor: 'rgba(26, 26, 32, 0.94)',
           zIndex: 10,
         }}
       >
-        <svg
-          width="24"
-          height="24"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          aria-hidden="true"
+        <motion.button
+          onClick={onToggleBgm}
+          whileHover={{ scale: 1.08 }}
+          whileTap={{ scale: 0.92 }}
+          aria-label={isBgmEnabled ? 'BGMをオフにする' : 'BGMをオンにする'}
+          aria-pressed={isBgmEnabled}
+          title={isBgmEnabled ? 'BGMをオフにする' : 'BGMをオンにする'}
+          style={{
+            width: '48px',
+            height: '48px',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: 0,
+            borderRadius: '50%',
+            border: `1px solid ${isBgmEnabled ? '#2ed573' : '#57606f'}`,
+            backgroundColor: '#1a1a20',
+            color: isBgmEnabled ? '#2ed573' : '#a4b0be',
+            cursor: 'pointer',
+          }}
         >
-          <path d="M11 5 6 9H3v6h3l8 4V5Z" />
-          {isBgmEnabled ? (
-            <>
-              <path d="M16 9a5 5 0 0 1 0 6" />
-              <path d="M19 5a10 10 0 0 1 0 14" />
-            </>
-          ) : (
-            <path d="m17 9 5 6m0-6-5 6" stroke="#ff4757" />
-          )}
-        </svg>
-      </motion.button>
+          <svg
+            width="24"
+            height="24"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M11 5 6 9H3v6h3l8 4V5Z" />
+            {isBgmEnabled ? (
+              <>
+                <path d="M16 9a5 5 0 0 1 0 6" />
+                <path d="M19 5a10 10 0 0 1 0 14" />
+              </>
+            ) : (
+              <path d="m17 9 5 6m0-6-5 6" stroke="#ff4757" />
+            )}
+          </svg>
+        </motion.button>
+        <input
+          type="range"
+          min="0"
+          max="100"
+          step="1"
+          value={Math.round(bgmVolume * 100)}
+          onChange={(event) => onBgmVolumeChange(Number(event.target.value) / 100)}
+          aria-label="BGM音量"
+          title="BGM音量"
+          style={{
+            width: '112px',
+            accentColor: '#2ed573',
+            cursor: 'pointer',
+          }}
+        />
+        <span
+          aria-hidden="true"
+          style={{
+            minWidth: '34px',
+            color: '#a4b0be',
+            fontSize: '12px',
+            fontVariantNumeric: 'tabular-nums',
+            textAlign: 'right',
+          }}
+        >
+          {Math.round(bgmVolume * 100)}%
+        </span>
+      </div>
     </div>
   );
 };

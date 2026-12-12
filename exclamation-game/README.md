@@ -39,6 +39,6 @@ Use it to jump directly to any registered stage for quick debugging and test pla
 ## Background music
 
 The supplied `Arranging_the_Pieces.mp3` track plays on stages by default. Use the
-BGM button on the title screen to turn it on or off; the preference is saved in
+BGM button and volume slider on the title screen; both preferences are saved in
 `localStorage`. To disable background music for an individual stage, set
 `backgroundMusic: false` on that stage in `src/core/stageRegistry.ts`.
