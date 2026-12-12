@@ -1,0 +1,929 @@
+<!DOCTYPE html>
+<html lang="ja">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>ビックリ！アクション</title>
+    <style>
+        :root {
+            color-scheme: light;
+            font-family: system-ui, sans-serif;
+            color: #172033;
+            background: #eef4ff;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            padding: 20px;
+        }
+
+        main {
+            width: min(960px, 100%);
+            margin: 0 auto;
+        }
+
+        h1 {
+            margin: 0 0 8px;
+        }
+
+        .help {
+            margin: 0 0 14px;
+        }
+
+        .game-shell {
+            overflow: hidden;
+            border: 3px solid #273656;
+            border-radius: 14px;
+            background: #9de2ff;
+            box-shadow: 0 8px 24px #1c315522;
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: auto;
+            touch-action: none;
+        }
+
+        .controls {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 12px;
+            flex-wrap: wrap;
+            padding: 12px;
+            background: #fff;
+        }
+
+        .rescue-panel {
+            padding: 16px;
+            color: #fff;
+            background: #172033;
+            text-align: center;
+        }
+
+        .rescue-panel p {
+            position: relative;
+            z-index: 2;
+            margin: 0 0 12px;
+        }
+
+        .signal-stage {
+            position: relative;
+            height: 184px;
+        }
+
+        .signal-field {
+            position: absolute;
+            z-index: 1;
+            inset: 0;
+            overflow: hidden;
+            pointer-events: none;
+            touch-action: none;
+        }
+
+        .signal-mark {
+            display: inline-flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 1px;
+            margin: 0 1px;
+            vertical-align: middle;
+        }
+
+        .signal-piece {
+            display: block;
+            background: #ffcf42;
+            cursor: grab;
+            user-select: none;
+            touch-action: none;
+            pointer-events: auto;
+        }
+
+        .signal-piece:active {
+            cursor: grabbing;
+        }
+
+        .signal-piece.dragging {
+            z-index: 3;
+            filter: drop-shadow(0 0 5px #fff);
+        }
+
+        .signal-source.signal-rod {
+            order: 0;
+            width: 4px;
+            height: 12px;
+            border-radius: 4px;
+        }
+
+        .signal-source.signal-dot {
+            order: 1;
+            width: 5px;
+            height: 5px;
+            border-radius: 50%;
+        }
+
+        .signal-loose {
+            position: absolute;
+        }
+
+        .signal-loose.signal-rod {
+            width: 24px;
+            height: 6px;
+            border-radius: 4px;
+        }
+
+        .signal-loose.signal-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+        }
+
+        .rescue-panel[hidden] {
+            display: none;
+        }
+
+        @media (max-width: 560px) {
+            .signal-stage {
+                height: 160px;
+            }
+
+            .signal-loose.signal-rod {
+                width: 20px;
+            }
+        }
+
+        .control-group {
+            display: flex;
+            gap: 8px;
+        }
+
+        button {
+            min-width: 54px;
+            min-height: 44px;
+            padding: 8px 14px;
+            border: 0;
+            border-radius: 10px;
+            color: #fff;
+            background: #324c80;
+            font: inherit;
+            font-weight: 700;
+            cursor: pointer;
+            touch-action: manipulation;
+        }
+
+        button:active {
+            transform: translateY(1px);
+            background: #20365f;
+        }
+
+        #restart {
+            background: #d84c3f;
+        }
+
+        .back-link {
+            margin-top: 16px;
+        }
+
+        @media (max-width: 560px) {
+            body {
+                padding: 12px;
+            }
+
+            .controls {
+                justify-content: center;
+            }
+
+            .control-group {
+                justify-content: center;
+                width: 100%;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <main>
+        <h1>ビックリ！アクション</h1>
+        <p class="help">長いステージの最後にボスが待っている。敵は上から踏むと倒せる！</p>
+        <section class="game-shell" aria-label="2Dアクションゲーム">
+            <canvas id="game" width="960" height="540" aria-label="横スクロールアクションゲーム"></canvas>
+            <section id="rescue-panel" class="rescue-panel" aria-live="polite" hidden>
+                <div class="signal-stage">
+                    <p>主人公：「驚いて死んだ」<span id="signal-source"></span></p>
+                    <div id="signal-field" class="signal-field"></div>
+                </div>
+            </section>
+            <div class="controls">
+                <div class="control-group" aria-label="移動">
+                    <button id="left" aria-label="左へ移動">◀</button>
+                    <button id="right" aria-label="右へ移動">▶</button>
+                </div>
+                <div class="control-group">
+                    <button id="jump" aria-label="ジャンプ。空中でもう一度押すとびっくりジャンプ">ジャンプ</button>
+                    <button id="shoot">! 発射</button>
+                    <button id="restart">やり直す</button>
+                </div>
+            </div>
+        </section>
+        <p>操作：A / D で移動、W / ↑でジャンプ、Space / S / Xで「!」を発射。3発撃ったらRでリロード（弾薬は無限）。上昇中にW /
+            ↑をもう一度押すと「!」を1つ使ってびっくりジャンプします。スマートフォンは画面下のボタンを使えます。</p>
+        <p class="back-link"><a href="../index.html">文字奪取RPGに戻る</a></p>
+    </main>
+    <script>
+        (() => {
+            const canvas = document.getElementById("game");
+            const ctx = canvas.getContext("2d");
+            const width = canvas.width;
+            const height = canvas.height;
+            const worldWidth = 3380;
+            const keys = { left: false, right: false };
+            const platforms = [
+                { x: 0, y: 450, w: 420 },
+                { x: 485, y: 380, w: 180 },
+                { x: 720, y: 450, w: 360 },
+                { x: 1140, y: 365, w: 220 },
+                { x: 1440, y: 450, w: 620 },
+                { x: 2140, y: 380, w: 180 },
+                { x: 2390, y: 450, w: 940 }
+            ];
+            const spikes = [
+                { x: 300, y: 426, w: 34 },
+                { x: 845, y: 426, w: 38 },
+                { x: 1705, y: 426, w: 38 },
+                { x: 2480, y: 426, w: 38 },
+                { x: 2640, y: 426, w: 38 }
+            ];
+            const initialPickups = [
+                { x: 160, y: 390 },
+                { x: 545, y: 320 },
+                { x: 790, y: 390 },
+                { x: 1215, y: 305 },
+                { x: 1550, y: 390 },
+                { x: 1900, y: 390 }
+            ];
+            const initialEnemies = [
+                { x: 220, y: 410, min: 190, max: 270, dir: 1, alive: true },
+                { x: 900, y: 410, min: 890, max: 1000, dir: -1, alive: true },
+                { x: 1840, y: 410, min: 1800, max: 1940, dir: 1, alive: true }
+            ];
+            const sosTarget = ["dot", "dot", "dot", "rod", "rod", "rod", "dot", "dot", "dot"];
+            const signalOffsets = (fieldWidth) => fieldWidth < 480
+                ? [0, 22, 44, 78, 100, 122, 156, 178, 200]
+                : [0, 28, 56, 98, 126, 154, 196, 224, 252];
+            let player;
+            let pickups;
+            let enemies;
+            let shots;
+            let boss;
+            let bossShots;
+            let draggedPiece = null;
+            let dragOffsetX = 0;
+            let dragOffsetY = 0;
+            let signalZIndex = 0;
+            let audioContext = null;
+            let cameraX;
+            let collected;
+            let gameState;
+            let message;
+            let jumpQueued = false;
+            let shootQueued = false;
+            let lastTime = 0;
+
+            function notifyHost(type, detail = {}) {
+                if (window.parent === window) return;
+                window.parent.postMessage({ source: "stage07", type, ...detail }, "*");
+            }
+
+            function unlockAudio() {
+                const AudioContextConstructor = window.AudioContext || window.webkitAudioContext;
+                if (!AudioContextConstructor) return;
+                if (!audioContext) audioContext = new AudioContextConstructor();
+                if (audioContext.state === "suspended") audioContext.resume();
+            }
+
+            function playSound(name) {
+                const patterns = {
+                    jump: [[520, 0.08]],
+                    boost: [[660, 0.07], [880, 0.12]],
+                    shoot: [[260, 0.06]],
+                    stomp: [[150, 0.1], [420, 0.08]],
+                    hit: [[130, 0.18]],
+                    surprise: [[700, 0.09], [330, 0.24]],
+                    death: [[440, 0.16], [330, 0.2], [220, 0.3]],
+                    drag: [[540, 0.045]],
+                    place: [[760, 0.07]],
+                    reload: [[420, 0.06], [620, 0.08]],
+                    clear: [[523, 0.13], [659, 0.13], [784, 0.13], [1047, 0.36]]
+                };
+                const notes = patterns[name];
+                if (!notes) return;
+                unlockAudio();
+                if (!audioContext) return;
+                const startedAt = audioContext.currentTime;
+                for (const [index, [frequency, duration]] of notes.entries()) {
+                    const startAt = startedAt + index * 0.075;
+                    const oscillator = audioContext.createOscillator();
+                    const gain = audioContext.createGain();
+                    oscillator.type = name === "shoot" || name === "hit" ? "square" : "sine";
+                    oscillator.frequency.setValueAtTime(frequency, startAt);
+                    gain.gain.setValueAtTime(0.0001, startAt);
+                    gain.gain.exponentialRampToValueAtTime(name === "drag" ? 0.012 : 0.04, startAt + 0.008);
+                    gain.gain.exponentialRampToValueAtTime(0.0001, startAt + duration);
+                    oscillator.connect(gain);
+                    gain.connect(audioContext.destination);
+                    oscillator.start(startAt);
+                    oscillator.stop(startAt + duration);
+                }
+            }
+
+            function resetGame() {
+                player = { x: 48, y: 406, w: 28, h: 44, vy: 0, grounded: false, airJumpUsed: false, jumpFlash: 0, deathTimer: 0, health: 1, invulnerable: 0, ammo: 2, magazine: 3, shootCooldown: 0 };
+                pickups = initialPickups.map(item => ({ ...item, taken: false }));
+                enemies = initialEnemies.map(enemy => ({ ...enemy }));
+                shots = [];
+                boss = { x: 2940, y: 130, w: 150, h: 320, min: 2860, max: 3000, dir: -1, health: 8, maxHealth: 8, active: false, attackTimer: 0.8, flash: 0 };
+                bossShots = [];
+                document.getElementById("rescue-panel").hidden = true;
+                resetSignalPuzzle();
+                cameraX = 0;
+                collected = 0;
+                gameState = "playing";
+                message = "";
+                jumpQueued = false;
+                shootQueued = false;
+                draggedPiece = null;
+                keys.left = false;
+                keys.right = false;
+            }
+
+            function initializeSignalPuzzle() {
+                const field = document.getElementById("signal-field");
+                const source = document.getElementById("signal-source");
+                for (let index = 0; index < sosTarget.length; index++) {
+                    const mark = document.createElement("span");
+                    mark.className = "signal-mark";
+                    mark.id = `signal-mark-${index}`;
+                    mark.setAttribute("aria-label", "!");
+                    for (const kind of ["rod", "dot"]) {
+                        const piece = document.createElement("span");
+                        piece.className = `signal-piece signal-source signal-${kind}`;
+                        piece.id = `signal-piece-${index}-${kind}`;
+                        piece.dataset.kind = kind;
+                        piece.dataset.sourceId = mark.id;
+                        piece.setAttribute("aria-label", kind === "rod" ? "棒" : "点");
+                        piece.addEventListener("pointerdown", event => {
+                            if (gameState !== "lost" || !boss.active) return;
+                            event.preventDefault();
+                            const fieldRect = field.getBoundingClientRect();
+                            const pieceRect = piece.getBoundingClientRect();
+                            const scaleX = field.clientWidth / fieldRect.width;
+                            const scaleY = field.clientHeight / fieldRect.height;
+                            const grabRatioX = (event.clientX - pieceRect.left) / pieceRect.width;
+                            const grabRatioY = (event.clientY - pieceRect.top) / pieceRect.height;
+                            if (!piece.classList.contains("signal-loose")) {
+                                const left = (pieceRect.left - fieldRect.left) * scaleX;
+                                const top = (pieceRect.top - fieldRect.top) * scaleY;
+                                piece.classList.add("signal-loose");
+                                field.appendChild(piece);
+                                piece.style.left = `${left}px`;
+                                piece.style.top = `${top}px`;
+                            }
+                            delete piece.dataset.targetIndex;
+                            dragOffsetX = grabRatioX * piece.offsetWidth;
+                            dragOffsetY = grabRatioY * piece.offsetHeight;
+                            draggedPiece = piece;
+                            piece.classList.add("dragging");
+                            piece.style.zIndex = String(++signalZIndex);
+                            piece.setPointerCapture(event.pointerId);
+                            playSound("drag");
+                        });
+                        piece.addEventListener("pointermove", event => {
+                            if (draggedPiece !== piece) return;
+                            const fieldRect = field.getBoundingClientRect();
+                            const scaleX = field.clientWidth / fieldRect.width;
+                            const scaleY = field.clientHeight / fieldRect.height;
+                            const left = (event.clientX - fieldRect.left) * scaleX - dragOffsetX;
+                            const top = (event.clientY - fieldRect.top) * scaleY - dragOffsetY;
+                            piece.style.left = `${Math.max(0, Math.min(field.clientWidth - piece.offsetWidth, left))}px`;
+                            piece.style.top = `${Math.max(0, Math.min(field.clientHeight - piece.offsetHeight, top))}px`;
+                        });
+                        const finishDrag = () => {
+                            if (draggedPiece !== piece) return;
+                            draggedPiece = null;
+                            piece.classList.remove("dragging");
+                            const target = findSignalTarget(field, piece);
+                            if (!target) {
+                                returnSignalPiece(piece);
+                                return;
+                            }
+                            const occupant = field.querySelector(`.signal-loose[data-target-index="${target.index}"]`);
+                            if (occupant && occupant !== piece) returnSignalPiece(occupant);
+                            piece.dataset.targetIndex = String(target.index);
+                            piece.style.left = `${target.x - piece.offsetWidth / 2}px`;
+                            piece.style.top = `${target.y - piece.offsetHeight / 2}px`;
+                            playSound("place");
+                            if (hasSignalPattern(field)) {
+                                gameState = "won";
+                                message = "救助隊が到着！SOSが届いてクリア！";
+                                document.getElementById("rescue-panel").hidden = true;
+                                playSound("clear");
+                                notifyHost("clear", { message });
+                            }
+                        };
+                        piece.addEventListener("pointerup", finishDrag);
+                        piece.addEventListener("pointercancel", finishDrag);
+                        mark.appendChild(piece);
+                    }
+                    source.appendChild(mark);
+                }
+            }
+
+            function resetSignalPuzzle() {
+                draggedPiece = null;
+                document.querySelectorAll(".signal-piece").forEach(piece => {
+                    piece.classList.remove("signal-loose", "dragging");
+                    delete piece.dataset.targetIndex;
+                    piece.style.zIndex = "";
+                    piece.style.left = "";
+                    piece.style.top = "";
+                    document.getElementById(piece.dataset.sourceId).appendChild(piece);
+                });
+            }
+
+            function showSignalPuzzle() {
+                document.getElementById("rescue-panel").hidden = false;
+                resetSignalPuzzle();
+            }
+
+            function hasSignalPattern(field) {
+                const placed = Array.from(field.querySelectorAll(".signal-loose[data-target-index]"));
+                if (placed.length !== sosTarget.length) return false;
+                return sosTarget.every((kind, index) => {
+                    const piece = field.querySelector(`.signal-loose[data-target-index="${index}"]`);
+                    return piece && piece.dataset.kind === kind;
+                });
+            }
+
+            function findSignalTarget(field, piece) {
+                const offsets = signalOffsets(field.clientWidth);
+                const rodWidth = field.clientWidth < 480 ? 20 : 24;
+                const startX = (field.clientWidth - offsets[offsets.length - 1] - rodWidth) / 2 + rodWidth / 2;
+                const targetY = field.clientHeight * 0.68;
+                const centerX = piece.offsetLeft + piece.offsetWidth / 2;
+                const centerY = piece.offsetTop + piece.offsetHeight / 2;
+                return sosTarget.map((kind, index) => ({
+                    kind,
+                    index,
+                    x: startX + offsets[index],
+                    y: targetY
+                }))
+                    .sort((a, b) => Math.hypot(centerX - a.x, centerY - a.y) - Math.hypot(centerX - b.x, centerY - b.y))
+                    .find(target => Math.hypot(centerX - target.x, centerY - target.y) <= 22);
+            }
+
+            function returnSignalPiece(piece) {
+                piece.classList.remove("signal-loose", "dragging");
+                piece.style.zIndex = "";
+                piece.style.left = "";
+                piece.style.top = "";
+                delete piece.dataset.targetIndex;
+                document.getElementById(piece.dataset.sourceId).appendChild(piece);
+            }
+
+            function overlaps(a, b) {
+                return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+            }
+
+            function hurt() {
+                if (player.invulnerable > 0) return;
+                playSound("hit");
+                player.health--;
+                player.invulnerable = 1.2;
+                player.x = Math.max(24, player.x - 65);
+                player.y = 390;
+                player.vy = 0;
+                player.airJumpUsed = false;
+                if (player.health <= 0) {
+                    gameState = "lost";
+                    message = boss.active ? "ボスに負けた……" : "ゲームオーバー！「やり直す」でもう一度挑戦。";
+                    if (boss.active) showSignalPuzzle();
+                    notifyHost("fail");
+                }
+            }
+
+            function update(dt) {
+                if (gameState === "deathAnimation") {
+                    player.deathTimer += Math.min(dt, 0.033);
+                    if (player.deathTimer >= 3) {
+                        gameState = "lost";
+                        if (boss.active) showSignalPuzzle();
+                        playSound("death");
+                        notifyHost("fail");
+                    }
+                    return;
+                }
+                if (gameState !== "playing") return;
+                const step = Math.min(dt, 0.033);
+                player.shootCooldown = Math.max(0, player.shootCooldown - step);
+                player.invulnerable = Math.max(0, player.invulnerable - step);
+                player.jumpFlash = Math.max(0, player.jumpFlash - step);
+                player.vy += 1900 * step;
+                player.vy = Math.min(player.vy, 900);
+                player.x += ((keys.right ? 1 : 0) - (keys.left ? 1 : 0)) * 270 * step;
+                player.x = Math.max(0, Math.min(worldWidth - player.w, player.x));
+                const wasFalling = player.vy > 0;
+                const oldBottom = player.y + player.h;
+                player.y += player.vy * step;
+                player.grounded = false;
+                if (player.vy >= 0) {
+                    for (const platform of platforms) {
+                        const horizontalOverlap = player.x + player.w > platform.x && player.x < platform.x + platform.w;
+                        if (horizontalOverlap && oldBottom <= platform.y && player.y + player.h >= platform.y) {
+                            player.y = platform.y - player.h;
+                            player.vy = 0;
+                            player.grounded = true;
+                            player.airJumpUsed = false;
+                        }
+                    }
+                }
+                if (jumpQueued) {
+                    if (player.grounded) {
+                        player.vy = -690;
+                        player.grounded = false;
+                        playSound("jump");
+                    } else if (!player.airJumpUsed && player.ammo > 0) {
+                        player.ammo--;
+                        player.vy = -760;
+                        player.airJumpUsed = true;
+                        player.jumpFlash = 0.45;
+                        playSound("boost");
+                    }
+                }
+                jumpQueued = false;
+                if (shootQueued && player.magazine > 0 && player.shootCooldown === 0) {
+                    shots.push({ x: player.x + player.w, y: player.y + 10, w: 25, h: 32, life: 1.5 });
+                    player.magazine--;
+                    player.shootCooldown = 0.32;
+                    playSound("shoot");
+                }
+                shootQueued = false;
+
+                for (const item of pickups) {
+                    if (!item.taken && overlaps(player, { x: item.x - 14, y: item.y - 27, w: 30, h: 36 })) {
+                        item.taken = true;
+                        collected++;
+                        player.health = 0;
+                        player.deathTimer = 0;
+                        gameState = "deathAnimation";
+                        message = "驚いて死んだ";
+                        playSound("surprise");
+                        return;
+                    }
+                }
+                for (const enemy of enemies) {
+                    if (!enemy.alive) continue;
+                    enemy.x += enemy.dir * 72 * step;
+                    if (enemy.x < enemy.min || enemy.x > enemy.max) enemy.dir *= -1;
+                    const enemyBounds = { x: enemy.x, y: enemy.y + 8, w: 30, h: 32 };
+                    if (overlaps(player, enemyBounds)) {
+                        if (wasFalling && oldBottom < enemyBounds.y + enemyBounds.h) {
+                            enemy.alive = false;
+                            player.y = enemyBounds.y - player.h;
+                            player.vy = -430;
+                            playSound("stomp");
+                        } else {
+                            hurt();
+                        }
+                    }
+                }
+                for (const shot of shots) {
+                    shot.x += 560 * step;
+                    shot.life -= step;
+                    for (const enemy of enemies) {
+                        if (enemy.alive && overlaps(shot, { x: enemy.x, y: enemy.y, w: 30, h: 40 })) {
+                            enemy.alive = false;
+                            shot.life = 0;
+                            playSound("stomp");
+                            break;
+                        }
+                    }
+                }
+                if (!boss.active && player.x > 2300) boss.active = true;
+                if (boss.active) {
+                    boss.x += boss.dir * 38 * step;
+                    if (boss.x < boss.min || boss.x > boss.max) boss.dir *= -1;
+                    boss.flash = Math.max(0, boss.flash - step);
+                    boss.attackTimer -= step;
+                    if (boss.attackTimer <= 0) {
+                        const direction = player.x < boss.x ? -1 : 1;
+                        bossShots.push({
+                            x: direction < 0 ? boss.x : boss.x + boss.w,
+                            y: boss.y + boss.h - 58,
+                            w: 28,
+                            h: 34,
+                            vx: direction * 360,
+                            life: 3
+                        });
+                        boss.attackTimer = 1.05;
+                    }
+                    if (overlaps(player, { x: boss.x, y: boss.y, w: boss.w, h: boss.h })) hurt();
+                    for (const shot of shots) {
+                        if (shot.life > 0 && overlaps(shot, { x: boss.x, y: boss.y, w: boss.w, h: boss.h })) {
+                            boss.health = Math.max(1, boss.health - 1);
+                            boss.flash = 0.14;
+                            shot.life = 0;
+                            playSound("hit");
+                        }
+                    }
+                }
+                for (const shot of bossShots) {
+                    shot.x += shot.vx * step;
+                    shot.life -= step;
+                    if (overlaps(player, shot)) {
+                        hurt();
+                        shot.life = 0;
+                    }
+                }
+                bossShots = bossShots.filter(shot => shot.life > 0 && shot.x > 0 && shot.x < worldWidth);
+                shots = shots.filter(shot => shot.life > 0 && shot.x < worldWidth);
+                for (const spike of spikes) {
+                    if (overlaps(player, { x: spike.x, y: spike.y, w: spike.w, h: 24 })) hurt();
+                }
+                if (player.y > height + 80) hurt();
+                cameraX = Math.max(0, Math.min(worldWidth - width, player.x - width * 0.34));
+                if (player.x + player.w >= 3280 && boss.health === 0) {
+                    gameState = "won";
+                    message = `ゴール！「!」を${collected}個集めた！`;
+                    playSound("clear");
+                    notifyHost("clear", { message });
+                }
+            }
+
+            function drawBackground() {
+                const sky = ctx.createLinearGradient(0, 0, 0, height);
+                sky.addColorStop(0, "#83d9ff");
+                sky.addColorStop(1, "#e4f8ff");
+                ctx.fillStyle = sky;
+                ctx.fillRect(0, 0, width, height);
+                ctx.fillStyle = "#ffffff99";
+                for (let i = 0; i < 7; i++) {
+                    const x = ((i * 190 - cameraX * 0.18) % (width + 120) + width + 120) % (width + 120) - 60;
+                    const y = 55 + (i % 3) * 55;
+                    ctx.beginPath();
+                    ctx.ellipse(x, y, 44, 13, 0, 0, Math.PI * 2);
+                    ctx.ellipse(x + 22, y - 7, 24, 17, 0, 0, Math.PI * 2);
+                    ctx.ellipse(x + 43, y, 34, 12, 0, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+            }
+
+            function drawWorld() {
+                ctx.save();
+                ctx.translate(-cameraX, 0);
+                ctx.fillStyle = "#45a85a";
+                for (const platform of platforms) {
+                    ctx.fillRect(platform.x, platform.y, platform.w, height - platform.y);
+                    ctx.fillStyle = "#287c43";
+                    ctx.fillRect(platform.x, platform.y, platform.w, 10);
+                    ctx.fillStyle = "#45a85a";
+                }
+                for (const spike of spikes) {
+                    ctx.fillStyle = "#d94b55";
+                    ctx.beginPath();
+                    ctx.moveTo(spike.x, spike.y + 24);
+                    ctx.lineTo(spike.x + spike.w / 2, spike.y);
+                    ctx.lineTo(spike.x + spike.w, spike.y + 24);
+                    ctx.closePath();
+                    ctx.fill();
+                }
+                for (const item of pickups) {
+                    if (item.taken) continue;
+                    ctx.fillStyle = "#ffca3a";
+                    ctx.font = "bold 38px system-ui, sans-serif";
+                    ctx.textAlign = "center";
+                    ctx.fillText("!", item.x, item.y);
+                    ctx.strokeStyle = "#a86200";
+                    ctx.lineWidth = 1;
+                    ctx.strokeText("!", item.x, item.y);
+                }
+                for (const enemy of enemies) {
+                    if (!enemy.alive) continue;
+                    ctx.fillStyle = "#7b4bd1";
+                    ctx.beginPath();
+                    ctx.roundRect(enemy.x, enemy.y + 8, 30, 32, 10);
+                    ctx.fill();
+                    ctx.fillStyle = "#fff";
+                    ctx.fillRect(enemy.x + 7, enemy.y + 17, 5, 6);
+                    ctx.fillRect(enemy.x + 19, enemy.y + 17, 5, 6);
+                }
+                if (boss.active) {
+                    ctx.fillStyle = boss.flash > 0 ? "#b4f4ff" : "#4c2b79";
+                    ctx.beginPath();
+                    ctx.roundRect(boss.x, boss.y, boss.w, boss.h, 26);
+                    ctx.fill();
+                    ctx.fillStyle = "#f4d66c";
+                    ctx.beginPath();
+                    ctx.moveTo(boss.x + 22, boss.y + 12);
+                    ctx.lineTo(boss.x + 4, boss.y - 22);
+                    ctx.lineTo(boss.x + 48, boss.y + 4);
+                    ctx.closePath();
+                    ctx.fill();
+                    ctx.beginPath();
+                    ctx.moveTo(boss.x + boss.w - 22, boss.y + 12);
+                    ctx.lineTo(boss.x + boss.w - 4, boss.y - 22);
+                    ctx.lineTo(boss.x + boss.w - 48, boss.y + 4);
+                    ctx.closePath();
+                    ctx.fill();
+                    ctx.fillStyle = "#fff";
+                    ctx.fillRect(boss.x + 32, boss.y + 58, 24, 30);
+                    ctx.fillRect(boss.x + boss.w - 56, boss.y + 58, 24, 30);
+                    ctx.fillStyle = "#172033";
+                    ctx.fillRect(boss.x + 42, boss.y + 69, 8, 12);
+                    ctx.fillRect(boss.x + boss.w - 50, boss.y + 69, 8, 12);
+                    ctx.fillStyle = "#311b48";
+                    ctx.fillRect(boss.x + 42, boss.y + 120, 66, 14);
+                    ctx.fillStyle = "#fff";
+                    ctx.font = "bold 18px system-ui, sans-serif";
+                    ctx.textAlign = "center";
+                    ctx.fillText("BOSS", boss.x + boss.w / 2, boss.y - 26);
+                    ctx.fillStyle = "#312141";
+                    ctx.fillRect(boss.x, boss.y - 15, boss.w, 9);
+                    ctx.fillStyle = "#ef4655";
+                    ctx.fillRect(boss.x, boss.y - 15, boss.w * boss.health / boss.maxHealth, 9);
+                }
+                for (const shot of shots) {
+                    ctx.fillStyle = "#ff5b35";
+                    ctx.font = "bold 32px system-ui, sans-serif";
+                    ctx.fillText("!", shot.x, shot.y + 28);
+                }
+                for (const shot of bossShots) {
+                    ctx.fillStyle = "#9137b8";
+                    ctx.font = "bold 34px system-ui, sans-serif";
+                    ctx.fillText("!", shot.x, shot.y + 30);
+                }
+                ctx.fillStyle = "#263b68";
+                ctx.fillRect(3280, 355, 10, 95);
+                ctx.fillStyle = "#ffcf42";
+                ctx.beginPath();
+                ctx.moveTo(3290, 355);
+                ctx.lineTo(3335, 370);
+                ctx.lineTo(3290, 388);
+                ctx.closePath();
+                ctx.fill();
+                if (gameState === "deathAnimation") {
+                    const progress = Math.min(player.deathTimer / 3, 1);
+                    const shake = Math.sin(player.deathTimer * 34) * (1 - progress) * 5;
+                    const rotation = progress * progress * Math.PI * 1.6;
+                    const riseAndFall = -Math.sin(Math.min(progress * 1.7, 1) * Math.PI) * 35 + progress * 45;
+                    const scale = 1.2 + Math.sin(Math.min(progress * 4, 1) * Math.PI / 2) * 0.45;
+                    ctx.save();
+                    ctx.globalAlpha = Math.min(1, (1 - progress) * 3);
+                    ctx.translate(player.x + player.w / 2 + shake, player.y + player.h / 2 + riseAndFall);
+                    ctx.rotate(rotation);
+                    ctx.scale(scale, scale);
+                    ctx.fillStyle = "#e83e35";
+                    ctx.strokeStyle = "#fff";
+                    ctx.lineWidth = 3;
+                    ctx.font = "bold 54px system-ui, sans-serif";
+                    ctx.textAlign = "center";
+                    ctx.strokeText("!!", 0, 18);
+                    ctx.fillText("!!", 0, 18);
+                    ctx.restore();
+                } else if (player.invulnerable === 0 || Math.floor(player.invulnerable * 12) % 2 === 0) {
+                    ctx.fillStyle = "#e83e35";
+                    ctx.font = "bold 54px system-ui, sans-serif";
+                    ctx.textAlign = "left";
+                    ctx.fillText("!", player.x - 2, player.y + 43);
+                }
+                if (player.jumpFlash > 0) {
+                    ctx.save();
+                    ctx.globalAlpha = player.jumpFlash / 0.45;
+                    ctx.fillStyle = "#ff8a00";
+                    ctx.strokeStyle = "#fff";
+                    ctx.lineWidth = 3;
+                    ctx.font = "bold 40px system-ui, sans-serif";
+                    ctx.textAlign = "center";
+                    ctx.strokeText("!!", player.x + player.w / 2, player.y - 8);
+                    ctx.fillText("!!", player.x + player.w / 2, player.y - 8);
+                    ctx.restore();
+                }
+                ctx.restore();
+            }
+
+            function drawHud() {
+                ctx.fillStyle = "#172033dd";
+                ctx.fillRect(14, 14, 350, 60);
+                ctx.fillStyle = "#fff";
+                ctx.font = "bold 18px system-ui, sans-serif";
+                ctx.textAlign = "left";
+                ctx.fillText(`HP ${"♥".repeat(Math.max(0, player.health))}   弾 ${player.magazine}/3 ∞`, 26, 39);
+                ctx.font = "bold 15px system-ui, sans-serif";
+                ctx.fillText(`びっくり跳躍 !${player.ammo}   ${player.magazine === 0 && gameState === "playing" ? "Rでリロード" : `回収 ${collected}/6`}`, 26, 63);
+                if (gameState === "won") {
+                    const clearBackground = ctx.createLinearGradient(0, 0, width, height);
+                    clearBackground.addColorStop(0, "#136a48");
+                    clearBackground.addColorStop(1, "#164e72");
+                    ctx.fillStyle = clearBackground;
+                    ctx.fillRect(0, 0, width, height);
+                    const confettiColors = ["#ffdf55", "#ff6780", "#69e4d1", "#ffffff"];
+                    for (let index = 0; index < 36; index++) {
+                        const x = (index * 157 + 37) % width;
+                        const y = index % 2 === 0 ? (index * 31) % 150 : height - (index * 29) % 120;
+                        ctx.save();
+                        ctx.translate(x, y);
+                        ctx.rotate((index % 7) * 0.3);
+                        ctx.fillStyle = confettiColors[index % confettiColors.length];
+                        ctx.fillRect(-5, -9, 10, 18);
+                        ctx.restore();
+                    }
+                    ctx.textAlign = "center";
+                    ctx.fillStyle = "#ffe276";
+                    ctx.font = "bold 56px system-ui, sans-serif";
+                    ctx.fillText("STAGE CLEAR!", width / 2, 235);
+                    ctx.fillStyle = "#fff";
+                    ctx.font = "bold 27px system-ui, sans-serif";
+                    ctx.fillText("救助隊が到着！", width / 2, 285);
+                    ctx.font = "20px system-ui, sans-serif";
+                    ctx.fillText(message, width / 2, 326);
+                    return;
+                }
+                if (gameState === "lost") {
+                    ctx.fillStyle = "#111827bb";
+                    ctx.fillRect(0, 0, width, height);
+                    ctx.fillStyle = "#fff";
+                    ctx.textAlign = "center";
+                    ctx.font = "bold 32px system-ui, sans-serif";
+                    ctx.fillText(gameState === "won" ? "STAGE CLEAR!" : "GAME OVER", width / 2, height / 2 - 12);
+                    ctx.font = "18px system-ui, sans-serif";
+                    ctx.fillText(message, width / 2, height / 2 + 28);
+                }
+            }
+
+            function frame(timestamp) {
+                const dt = lastTime ? (timestamp - lastTime) / 1000 : 0;
+                lastTime = timestamp;
+                update(dt);
+                drawBackground();
+                drawWorld();
+                drawHud();
+                requestAnimationFrame(frame);
+            }
+
+            function pressButton(id, onPress, onRelease) {
+                const button = document.getElementById(id);
+                button.addEventListener("pointerdown", event => {
+                    event.preventDefault();
+                    unlockAudio();
+                    onPress();
+                    if (onRelease) button.setPointerCapture(event.pointerId);
+                });
+                if (onRelease) {
+                    button.addEventListener("pointerup", onRelease);
+                    button.addEventListener("pointercancel", onRelease);
+                    button.addEventListener("lostpointercapture", onRelease);
+                }
+            }
+
+            pressButton("left", () => { keys.left = true; }, () => { keys.left = false; });
+            pressButton("right", () => { keys.right = true; }, () => { keys.right = false; });
+            pressButton("jump", () => { jumpQueued = true; });
+            pressButton("shoot", () => { shootQueued = true; });
+            document.getElementById("restart").addEventListener("click", () => {
+                resetGame();
+                playSound("reload");
+            });
+            window.addEventListener("keydown", event => {
+                unlockAudio();
+                if (["ArrowLeft", "ArrowRight", "ArrowUp", " "].includes(event.key) || ["w", "a", "s", "d"].includes(event.key.toLowerCase())) event.preventDefault();
+                if (event.key === "ArrowLeft" || event.key.toLowerCase() === "a") keys.left = true;
+                if (event.key === "ArrowRight" || event.key.toLowerCase() === "d") keys.right = true;
+                if ((event.key === "ArrowUp" || event.key.toLowerCase() === "w") && !event.repeat) jumpQueued = true;
+                if ((event.key === " " || event.code === "Space" || event.key.toLowerCase() === "x" || event.key.toLowerCase() === "s") && !event.repeat) shootQueued = true;
+                if (event.key.toLowerCase() === "r" && !event.repeat && gameState === "playing") {
+                    player.magazine = 3;
+                    playSound("reload");
+                }
+            });
+            window.addEventListener("keyup", event => {
+                if (event.key === "ArrowLeft" || event.key.toLowerCase() === "a") keys.left = false;
+                if (event.key === "ArrowRight" || event.key.toLowerCase() === "d") keys.right = false;
+            });
+            window.addEventListener("blur", () => {
+                keys.left = false;
+                keys.right = false;
+            });
+
+            initializeSignalPuzzle();
+            resetGame();
+            requestAnimationFrame(frame);
+        })();
+    </script>
+</body>
+
+</html>

@@ -1,7 +1,8 @@
-import { useCallback, useRef, useState, type ChangeEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { motion } from 'framer-motion';
 import { GameViewport } from './core/GameViewport';
 import { STAGES } from './core/stageRegistry';
+import { notifyStageAdvanced, subscribeStageAdvanced } from './realtime/stageProgress';
 
 export function App() {
   const isDev = import.meta.env.DEV;
@@ -11,11 +12,15 @@ export function App() {
   const [hint, setHint] = useState('');
   const [showHint, setShowHint] = useState(false);
   const [retryKey, setRetryKey] = useState(0);
+  const [remoteStageNotice, setRemoteStageNotice] = useState<string | null>(null);
 
   // ヘッダー左上の「！」の状態管理
   const [headerUsed, setHeaderUsed] = useState(false);
   const [headerRotated, setHeaderRotated] = useState(false);
   const isDraggingRef = useRef(false);
+  const playerNameRef = useRef(import.meta.env.VITE_PLAYER_NAME?.trim() || 'anonymous');
+  const noticeTimerRef = useRef<number | null>(null);
+  const previousStageIndexRef = useRef(0);
   const dropHandlerRef = useRef<((point: { x: number; y: number }, isRotated: boolean) => boolean) | null>(null);
 
   const currentStage = STAGES[currentIndex];
@@ -73,6 +78,36 @@ export function App() {
     },
     []
   );
+
+  useEffect(() => {
+    const unsubscribe = subscribeStageAdvanced((payload) => {
+      console.log('ステージ進行:', payload);
+      setRemoteStageNotice(`${payload.playerName} が Stage ${payload.stage} に進みました`);
+      if (noticeTimerRef.current !== null) {
+        window.clearTimeout(noticeTimerRef.current);
+      }
+      noticeTimerRef.current = window.setTimeout(() => {
+        setRemoteStageNotice(null);
+        noticeTimerRef.current = null;
+      }, 3000);
+    });
+
+    return () => {
+      unsubscribe();
+      if (noticeTimerRef.current !== null) {
+        window.clearTimeout(noticeTimerRef.current);
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    if (previousStageIndexRef.current === currentIndex) return;
+    previousStageIndexRef.current = currentIndex;
+
+    void notifyStageAdvanced(playerNameRef.current, currentIndex + 1).catch((error: unknown) => {
+      console.error('[stage-progress] Failed to send stage_advanced:', error);
+    });
+  }, [currentIndex]);
 
   return (
     <GameViewport>
@@ -144,6 +179,9 @@ export function App() {
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+          {remoteStageNotice && (
+            <span style={{ color: '#70a1ff', fontSize: '13px', marginRight: '8px' }}>📡 {remoteStageNotice}</span>
+          )}
           {showHint && <span style={{ color: '#eccc68', fontSize: '15px', marginRight: '8px' }}>💡 {hint}</span>}
           {isDev && (
             <label style={{ display: 'flex', alignItems: 'center', gap: '8px', color: '#a4b0be', fontSize: '14px' }}>
