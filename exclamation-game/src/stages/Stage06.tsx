@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
+import { useGameViewport } from '../core/GameViewport';
 import type { StageProps } from '../core/types';
 
 interface PlateItem {
@@ -23,6 +24,7 @@ export const Stage06: React.FC<StageProps> = ({
   setHint,
   onHeaderExclamationDrop,
 }) => {
+  const { scale, getDragClientPoint, toStageCenterOffset: toViewportStageCenterOffset } = useGameViewport();
   const containerRef = useRef<HTMLDivElement>(null);
   const rightPlateRef = useRef<HTMLDivElement>(null);
   const partElementsRef = useRef<Map<string, HTMLDivElement>>(new Map());
@@ -59,28 +61,23 @@ export const Stage06: React.FC<StageProps> = ({
     }
   }, [isBalanced, onClear]);
 
-  const toStageCenterOffset = (clientX: number, clientY: number) => {
-    if (!containerRef.current) {
-      return { x: clientX - window.innerWidth / 2, y: clientY - window.innerHeight / 2 };
-    }
-    const rect = containerRef.current.getBoundingClientRect();
-    return {
-      x: clientX - (rect.left + rect.width / 2),
-      y: clientY - (rect.top + rect.height / 2),
-    };
-  };
+  const toStageCenterOffset = useCallback(
+    (clientX: number, clientY: number) =>
+      toViewportStageCenterOffset(containerRef.current, clientX, clientY),
+    [toViewportStageCenterOffset]
+  );
 
   // 右のお皿の上空〜本体へのドロップ判定
   const isOverRightPlate = useCallback((point: { x: number; y: number }): boolean => {
     if (!rightPlateRef.current) return false;
     const rect = rightPlateRef.current.getBoundingClientRect();
     return (
-      point.x >= rect.left - 45 &&
-      point.x <= rect.right + 45 &&
-      point.y >= rect.top - 110 &&
-      point.y <= rect.bottom + 45
+      point.x >= rect.left - 45 * scale &&
+      point.x <= rect.right + 45 * scale &&
+      point.y >= rect.top - 110 * scale &&
+      point.y <= rect.bottom + 45 * scale
     );
-  }, []);
+  }, [scale]);
 
   const addItemToPlate = useCallback((source: 'header' | 'pillar' | 'counter') => {
     setRightItems((prev) => {
@@ -115,7 +112,7 @@ export const Stage06: React.FC<StageProps> = ({
     if (draggedPart.type !== 'bar' && draggedPart.type !== 'dot') return false;
 
     const targetType = draggedPart.type === 'bar' ? 'dot' : 'bar';
-    const MERGE_DISTANCE = 56;
+    const MERGE_DISTANCE = 56 * scale;
 
     for (const candidate of parts) {
       if (candidate.used || candidate.id === draggedPart.id || candidate.type !== targetType) {
@@ -524,12 +521,13 @@ export const Stage06: React.FC<StageProps> = ({
                   togglePartRotation(part.id);
                 }
               }}
-              onDragEnd={(_e, info) => {
+              onDragEnd={(e, info) => {
+                const dropPoint = getDragClientPoint(e, info.point);
                 // 完成した「！」（正位置）を右のお皿に載せる判定
                 if (
                   part.type === 'exclamation' &&
                   !part.isInverted &&
-                  isOverRightPlate(info.point)
+                  isOverRightPlate(dropPoint)
                 ) {
                   setParts((prev) =>
                     prev.map((p) => (p.id === part.id ? { ...p, used: true } : p))
@@ -539,7 +537,7 @@ export const Stage06: React.FC<StageProps> = ({
                 }
 
                 // 支柱から外した縦棒と点を重ねて「！」に合体させる判定
-                tryMergeParts(part, info.point);
+                tryMergeParts(part, dropPoint);
               }}
               style={{
                 position: 'absolute',

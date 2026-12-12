@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
+import { useGameViewport } from '../core/GameViewport';
 import type { StageProps } from '../core/types';
 
 type LeftResult = 'none' | 'i' | 'neq';
@@ -10,13 +11,17 @@ export const Stage04: React.FC<StageProps> = ({
   setHint,
   onHeaderExclamationDrop,
 }) => {
+  const { scale, getDragClientPoint } = useGameViewport();
   // 左の式（2 = -1）の判定用Ref
   const targetIRef = useRef<HTMLDivElement>(null);       // 2の左側（i² = -1）
   const targetLeftNeqRef = useRef<HTMLDivElement>(null); // =の左側（2 != -1）
 
-  // 右の式（4 = 24）の判定用Ref（4の右と=の左を明確に離す）
+  // 右の式（4 = 24）の判定用Ref
   const targetFactRef = useRef<HTMLDivElement>(null);    // 4の直後（4! = 24）
   const targetRightNeqRef = useRef<HTMLDivElement>(null);// =の直前（4 != 24）
+
+  // ステージ内のドラッグ可能な「！」自身のRef
+  const exclamationRef = useRef<HTMLSpanElement>(null);
 
   const [isRotated1, setIsRotated1] = useState(false);
   const [used1, setUsed1] = useState(false);
@@ -46,43 +51,89 @@ export const Stage04: React.FC<StageProps> = ({
     }
   }, [leftState, rightState, onClear]);
 
-  const checkHit = (ref: React.RefObject<HTMLDivElement | null>, point: { x: number; y: number }, padX = 28, padY = 45) => {
-    if (!ref.current) return false;
-    const rect = ref.current.getBoundingClientRect();
-    return (
-      point.x >= rect.left - padX &&
-      point.x <= rect.right + padX &&
-      point.y >= rect.top - padY &&
-      point.y <= rect.bottom + padY
-    );
-  };
+  // ターゲット矩形との重なり＋中心距離を計算するヘルパー
+  const evaluateTarget = useCallback(
+    (
+      targetRef: React.RefObject<HTMLDivElement | null>,
+      point: { x: number; y: number },
+      dragRect: DOMRect | null,
+      padX = 32,
+      padY = 48
+    ): { hit: boolean; distance: number } => {
+      if (!targetRef.current) return { hit: false, distance: Infinity };
+      const tRect = targetRef.current.getBoundingClientRect();
+      const tCenterX = tRect.left + tRect.width / 2;
+      const tCenterY = tRect.top + tRect.height / 2;
+      const scaledPadX = padX * scale;
+      const scaledPadY = padY * scale;
+
+      // 1. ドラッグ要素の矩形がある場合、要素同士の交差でも判定（端を掴んでいてもOKにする）
+      let rectHit = false;
+      let refX = point.x;
+      let refY = point.y;
+
+      if (dragRect) {
+        refX = dragRect.left + dragRect.width / 2;
+        refY = dragRect.top + dragRect.height / 2;
+        rectHit =
+          dragRect.right + scaledPadX * 0.5 >= tRect.left &&
+          dragRect.left - scaledPadX * 0.5 <= tRect.right &&
+          dragRect.bottom + scaledPadY * 0.5 >= tRect.top &&
+          dragRect.top - scaledPadY * 0.5 <= tRect.bottom;
+      }
+
+      // 2. ポインタ座標（または要素中心）による近傍判定
+      const pointHit =
+        point.x >= tRect.left - scaledPadX &&
+        point.x <= tRect.right + scaledPadX &&
+        point.y >= tRect.top - scaledPadY &&
+        point.y <= tRect.bottom + scaledPadY;
+
+      const hit = rectHit || pointHit;
+      const distance = Math.hypot(refX - tCenterX, refY - tCenterY);
+      return { hit, distance };
+    },
+    [scale]
+  );
 
   // ステージ内の「！」とヘッダー左上の「！」の共通ドロップ判定
   const tryInsertSymbol = useCallback(
-    (point: { x: number; y: number }, isInverted: boolean): boolean => {
+    (point: { x: number; y: number }, isInverted: boolean, dragRect: DOMRect | null = null): boolean => {
       // 1. 左の式（2 = -1）
       if (leftState === 'none') {
-        // 逆さま「i」を 2 の左へ → i² = -1
-        if (isInverted && checkHit(targetIRef, point, 35, 45)) {
-          setLeftState('i');
-          return true;
-        }
-        // 正向き「!」を = の左へ → 2 != -1
-        if (!isInverted && checkHit(targetLeftNeqRef, point, 28, 45)) {
-          setLeftState('neq');
-          return true;
+        if (isInverted) {
+          const resI = evaluateTarget(targetIRef, point, dragRect, 40, 50);
+          if (resI.hit) {
+            setLeftState('i');
+            return true;
+          }
+        } else {
+          const resLeftNeq = evaluateTarget(targetLeftNeqRef, point, dragRect, 34, 50);
+          if (resLeftNeq.hit) {
+            setLeftState('neq');
+            return true;
+          }
         }
       }
 
-      // 2. 右の式（4 = 24）
+      // 2. 右の式（4 = 24）：隣接する 4! と 4 != 24 は両方ヒットした場合に近い方を優先
       if (rightState === 'none' && !isInverted) {
-        // 4 の直後なら階乗（4! = 24）
-        if (checkHit(targetFactRef, point, 24, 45)) {
+        const resFact = evaluateTarget(targetFactRef, point, dragRect, 28, 50);
+        const resRightNeq = evaluateTarget(targetRightNeqRef, point, dragRect, 28, 50);
+
+        if (resFact.hit && resRightNeq.hit) {
+          if (resFact.distance <= resRightNeq.distance) {
+            setRightState('fact');
+          } else {
+            setRightState('neq');
+          }
+          return true;
+        }
+        if (resFact.hit) {
           setRightState('fact');
           return true;
         }
-        // = の直前ならノットイコール（4 != 24）
-        if (checkHit(targetRightNeqRef, point, 24, 45)) {
+        if (resRightNeq.hit) {
           setRightState('neq');
           return true;
         }
@@ -90,13 +141,13 @@ export const Stage04: React.FC<StageProps> = ({
 
       return false;
     },
-    [leftState, rightState]
+    [evaluateTarget, leftState, rightState]
   );
 
   // App.tsx（ヘッダー左上の「！」）に当たり判定を登録
   useEffect(() => {
     if (!onHeaderExclamationDrop) return;
-    onHeaderExclamationDrop((point, isRotated) => tryInsertSymbol(point, isRotated));
+    onHeaderExclamationDrop((point, isRotated) => tryInsertSymbol(point, isRotated, null));
     return () => onHeaderExclamationDrop(null);
   }, [onHeaderExclamationDrop, tryInsertSymbol]);
 
@@ -120,6 +171,7 @@ export const Stage04: React.FC<StageProps> = ({
         <span>2つの式を同時に成り立たせろ</span>
         {!used1 && (
           <motion.span
+            ref={exclamationRef}
             drag
             dragMomentum={false}
             onDragStart={() => {
@@ -133,8 +185,10 @@ export const Stage04: React.FC<StageProps> = ({
             animate={{ rotate: isRotated1 ? 180 : 0 }}
             whileHover={{ scale: 1.25, cursor: 'grab' }}
             whileDrag={{ scale: 1.35, cursor: 'grabbing', zIndex: 50 }}
-            onDragEnd={(_e, info) => {
-              if (tryInsertSymbol(info.point, isRotated1)) {
+            onDragEnd={(e, info) => {
+              const dragRect = exclamationRef.current?.getBoundingClientRect() ?? null;
+              const dropPoint = getDragClientPoint(e, info.point);
+              if (tryInsertSymbol(dropPoint, isRotated1, dragRect)) {
                 setUsed1(true);
               }
               setTimeout(() => {
@@ -158,7 +212,7 @@ export const Stage04: React.FC<StageProps> = ({
 
       {/* 数式エリア */}
       <div style={{ display: 'flex', alignItems: 'center', gap: '120px', fontSize: '92px', fontWeight: 'bold' }}>
-        {/* 左の式： 2 = -1 （i² = -1 または 2 != -1） */}
+        {/* 左の式： 2 = -1 → i² = -1 または 2 != -1 */}
         <div style={{ display: 'flex', alignItems: 'center' }}>
           {/* i 判定ゾーン（2の左側） */}
           <div
@@ -167,8 +221,8 @@ export const Stage04: React.FC<StageProps> = ({
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              minWidth: leftState === 'i' ? '46px' : '24px',
-              height: '105px',
+              minWidth: leftState === 'i' ? '46px' : '32px',
+              height: '110px',
               transition: 'all 0.25s ease',
             }}
           >
@@ -206,8 +260,8 @@ export const Stage04: React.FC<StageProps> = ({
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              minWidth: leftState === 'neq' ? '42px' : '24px',
-              height: '105px',
+              minWidth: leftState === 'neq' ? '42px' : '32px',
+              height: '110px',
               marginLeft: '14px',
               transition: 'all 0.25s ease',
             }}
@@ -222,7 +276,7 @@ export const Stage04: React.FC<StageProps> = ({
           <span style={{ color: leftSolved ? '#2ed573' : '#ffffff' }}>= -1</span>
         </div>
 
-        {/* 右の式： 4 = 24 （4! = 24 または 4 != 24） */}
+        {/* 右の式： 4 = 24 → 4! = 24 または 4 != 24 */}
         <div style={{ display: 'flex', alignItems: 'center' }}>
           <span style={{ color: rightSolved ? '#2ed573' : '#ffffff' }}>4</span>
 
@@ -233,8 +287,8 @@ export const Stage04: React.FC<StageProps> = ({
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              minWidth: rightState === 'fact' ? '44px' : '24px',
-              height: '105px',
+              minWidth: rightState === 'fact' ? '44px' : '30px',
+              height: '110px',
               transition: 'all 0.25s ease',
             }}
           >
@@ -252,9 +306,9 @@ export const Stage04: React.FC<StageProps> = ({
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              minWidth: rightState === 'neq' ? '44px' : '24px',
-              height: '105px',
-              marginLeft: '12px',
+              minWidth: rightState === 'neq' ? '44px' : '30px',
+              height: '110px',
+              marginLeft: '16px',
               transition: 'all 0.25s ease',
             }}
           >

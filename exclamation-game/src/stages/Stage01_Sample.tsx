@@ -1,8 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
+import { useGameViewport } from '../core/GameViewport';
 import type { StageProps } from '../core/types';
 
 export const Stage01_Sample: React.FC<StageProps> = ({ onClear, setHint }) => {
+  const { scale, getDragClientPoint } = useGameViewport();
   const slotRef = useRef<HTMLDivElement>(null);
   const [isSolved, setIsSolved] = useState(false);
 
@@ -11,17 +13,18 @@ export const Stage01_Sample: React.FC<StageProps> = ({ onClear, setHint }) => {
   }, [setHint]);
 
   // ドラッグ終了時にドロップ先（空欄スロット）と重なっているか判定
-  const handleDragEnd = (_event: MouseEvent | TouchEvent | PointerEvent, info: { point: { x: number; y: number } }) => {
+  const handleDragEnd = (event: MouseEvent | TouchEvent | PointerEvent, info: { point: { x: number; y: number } }) => {
     if (isSolved || !slotRef.current) return;
 
     const slotRect = slotRef.current.getBoundingClientRect();
-    const { x, y } = info.point;
+    const { x, y } = getDragClientPoint(event, info.point);
+    const pad = 20 * scale;
 
     const isInside =
-      x >= slotRect.left - 20 &&
-      x <= slotRect.right + 20 &&
-      y >= slotRect.top - 20 &&
-      y <= slotRect.bottom + 20;
+      x >= slotRect.left - pad &&
+      x <= slotRect.right + pad &&
+      y >= slotRect.top - pad &&
+      y <= slotRect.bottom + pad;
 
     if (isInside) {
       setIsSolved(true);

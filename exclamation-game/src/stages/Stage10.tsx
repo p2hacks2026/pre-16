@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
+import { useGameViewport } from '../core/GameViewport';
 import type { StageProps } from '../core/types';
 
 interface FloatingPart {
@@ -16,6 +17,7 @@ export const Stage10: React.FC<StageProps> = ({
   setHint,
   onHeaderExclamationDrop,
 }) => {
+  const { scale, getDragClientPoint, toStageCenterOffset: toViewportStageCenterOffset } = useGameViewport();
   const containerRef = useRef<HTMLDivElement>(null);
 
   // 各パーツのDOM要素を追跡するMap（再結合時の距離判定用）
@@ -63,32 +65,30 @@ export const Stage10: React.FC<StageProps> = ({
     }
   }, [hasLeftBar, hasRightBar, hasDot1, hasFact, hasDot2, hasNeq, onClear]);
 
-  const toStageCenterOffset = (clientX: number, clientY: number) => {
-    if (!containerRef.current) {
-      return { x: clientX - window.innerWidth / 2, y: clientY - window.innerHeight / 2 };
-    }
-    const rect = containerRef.current.getBoundingClientRect();
-    return {
-      x: clientX - (rect.left + rect.width / 2),
-      y: clientY - (rect.top + rect.height / 2),
-    };
-  };
+  const toStageCenterOffset = useCallback(
+    (clientX: number, clientY: number) =>
+      toViewportStageCenterOffset(containerRef.current, clientX, clientY),
+    [toViewportStageCenterOffset]
+  );
 
-  const checkHit = (
-    ref: React.RefObject<HTMLDivElement | null>,
-    point: { x: number; y: number },
-    padX = 24,
-    padY = 45
-  ) => {
-    if (!ref.current) return false;
-    const rect = ref.current.getBoundingClientRect();
-    return (
-      point.x >= rect.left - padX &&
-      point.x <= rect.right + padX &&
-      point.y >= rect.top - padY &&
-      point.y <= rect.bottom + padY
-    );
-  };
+  const checkHit = useCallback(
+    (
+      ref: React.RefObject<HTMLDivElement | null>,
+      point: { x: number; y: number },
+      padX = 24,
+      padY = 45
+    ) => {
+      if (!ref.current) return false;
+      const rect = ref.current.getBoundingClientRect();
+      return (
+        point.x >= rect.left - padX * scale &&
+        point.x <= rect.right + padX * scale &&
+        point.y >= rect.top - padY * scale &&
+        point.y <= rect.bottom + padY * scale
+      );
+    },
+    [scale]
+  );
 
   // 縦棒「|」の挿入判定
   const tryInsertBar = useCallback(
@@ -103,7 +103,7 @@ export const Stage10: React.FC<StageProps> = ({
       }
       return false;
     },
-    [hasLeftBar, hasRightBar]
+    [checkHit, hasLeftBar, hasRightBar]
   );
 
   // 点「・」の挿入判定（2.5 と 8.5 の小数点 . として機能する）
@@ -119,7 +119,7 @@ export const Stage10: React.FC<StageProps> = ({
       }
       return false;
     },
-    [hasDot1, hasDot2]
+    [checkHit, hasDot1, hasDot2]
   );
 
   // 未分解「！」の挿入判定（3! または !=）
@@ -135,7 +135,7 @@ export const Stage10: React.FC<StageProps> = ({
       }
       return false;
     },
-    [hasFact, hasNeq]
+    [checkHit, hasFact, hasNeq]
   );
 
   // 縦棒（bar）と点（dot）が近づいたときに「！」へ再結合する判定
@@ -143,7 +143,7 @@ export const Stage10: React.FC<StageProps> = ({
     if (draggedPart.type !== 'bar' && draggedPart.type !== 'dot') return false;
 
     const targetType = draggedPart.type === 'bar' ? 'dot' : 'bar';
-    const MERGE_DISTANCE = 52; // 合体判定の半径(px)
+    const MERGE_DISTANCE = 52 * scale; // 合体判定の半径(px)
 
     for (const candidate of parts) {
       if (candidate.used || candidate.id === draggedPart.id || candidate.type !== targetType) {
@@ -207,7 +207,7 @@ export const Stage10: React.FC<StageProps> = ({
       return true;
     });
     return () => onHeaderExclamationDrop(null);
-  }, [onHeaderExclamationDrop, tryInsertExclamation]);
+  }, [onHeaderExclamationDrop, toStageCenterOffset, tryInsertExclamation]);
 
   // インライン「！」の分解
   const splitInlineExcl = (source: 'title' | 'guide', e: React.MouseEvent) => {
@@ -302,8 +302,8 @@ export const Stage10: React.FC<StageProps> = ({
             whileHover={{ scale: 1.25, cursor: 'grab' }}
             whileDrag={{ scale: 1.35, cursor: 'grabbing', zIndex: 80 }}
             onDoubleClick={(e) => splitInlineExcl('title', e)}
-            onDragEnd={(_e, info) => {
-              if (tryInsertExclamation(info.point)) {
+            onDragEnd={(e, info) => {
+              if (tryInsertExclamation(getDragClientPoint(e, info.point))) {
                 setTitleExclDone(true);
               }
             }}
@@ -477,8 +477,8 @@ export const Stage10: React.FC<StageProps> = ({
             whileHover={{ scale: 1.4, color: '#ff6b81', cursor: 'grab' }}
             whileDrag={{ scale: 1.6, color: '#ff6b81', cursor: 'grabbing', zIndex: 80 }}
             onDoubleClick={(e) => splitInlineExcl('guide', e)}
-            onDragEnd={(_e, info) => {
-              if (tryInsertExclamation(info.point)) {
+            onDragEnd={(e, info) => {
+              if (tryInsertExclamation(getDragClientPoint(e, info.point))) {
                 setGuideExclDone(true);
               }
             }}
@@ -520,21 +520,22 @@ export const Stage10: React.FC<StageProps> = ({
                   splitFloatingExcl(part.id, e);
                 }
               }}
-              onDragEnd={(_e, info) => {
+              onDragEnd={(e, info) => {
+                const dropPoint = getDragClientPoint(e, info.point);
                 // 1. まず数式スロットへの差し込み判定
-                if (part.type === 'bar' && tryInsertBar(info.point)) {
+                if (part.type === 'bar' && tryInsertBar(dropPoint)) {
                   setParts((prev) =>
                     prev.map((p) => (p.id === part.id ? { ...p, used: true } : p))
                   );
                   return;
                 }
-                if (part.type === 'dot' && tryInsertDot(info.point)) {
+                if (part.type === 'dot' && tryInsertDot(dropPoint)) {
                   setParts((prev) =>
                     prev.map((p) => (p.id === part.id ? { ...p, used: true } : p))
                   );
                   return;
                 }
-                if (part.type === 'exclamation' && tryInsertExclamation(info.point)) {
+                if (part.type === 'exclamation' && tryInsertExclamation(dropPoint)) {
                   setParts((prev) =>
                     prev.map((p) => (p.id === part.id ? { ...p, used: true } : p))
                   );
@@ -542,7 +543,7 @@ export const Stage10: React.FC<StageProps> = ({
                 }
 
                 // 2. スロットに入らなかった場合、他のパーツと重ねて再結合できるか判定
-                tryMergeParts(part, info.point);
+                tryMergeParts(part, dropPoint);
               }}
               style={{
                 position: 'absolute',

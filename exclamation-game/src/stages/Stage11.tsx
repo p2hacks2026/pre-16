@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
+import { useGameViewport } from '../core/GameViewport';
 import type { StageProps } from '../core/types';
 
 interface FloatingPart {
@@ -17,6 +18,7 @@ export const Stage11: React.FC<StageProps> = ({
   setHint,
   onHeaderExclamationDrop,
 }) => {
+  const { scale, getDragClientPoint, toStageCenterOffset: toViewportStageCenterOffset } = useGameViewport();
   const containerRef = useRef<HTMLDivElement>(null);
   const partElementsRef = useRef<Map<string, HTMLDivElement>>(new Map());
 
@@ -61,32 +63,30 @@ export const Stage11: React.FC<StageProps> = ({
     }
   }, [hasImag, hasFact, hasDot, hasNeq, onClear]);
 
-  const toStageCenterOffset = (clientX: number, clientY: number) => {
-    if (!containerRef.current) {
-      return { x: clientX - window.innerWidth / 2, y: clientY - window.innerHeight / 2 };
-    }
-    const rect = containerRef.current.getBoundingClientRect();
-    return {
-      x: clientX - (rect.left + rect.width / 2),
-      y: clientY - (rect.top + rect.height / 2),
-    };
-  };
+  const toStageCenterOffset = useCallback(
+    (clientX: number, clientY: number) =>
+      toViewportStageCenterOffset(containerRef.current, clientX, clientY),
+    [toViewportStageCenterOffset]
+  );
 
-  const checkHit = (
-    ref: React.RefObject<HTMLDivElement | null>,
-    point: { x: number; y: number },
-    padX = 24,
-    padY = 42
-  ) => {
-    if (!ref.current) return false;
-    const rect = ref.current.getBoundingClientRect();
-    return (
-      point.x >= rect.left - padX &&
-      point.x <= rect.right + padX &&
-      point.y >= rect.top - padY &&
-      point.y <= rect.bottom + padY
-    );
-  };
+  const checkHit = useCallback(
+    (
+      ref: React.RefObject<HTMLDivElement | null>,
+      point: { x: number; y: number },
+      padX = 24,
+      padY = 42
+    ) => {
+      if (!ref.current) return false;
+      const rect = ref.current.getBoundingClientRect();
+      return (
+        point.x >= rect.left - padX * scale &&
+        point.x <= rect.right + padX * scale &&
+        point.y >= rect.top - padY * scale &&
+        point.y <= rect.bottom + padY * scale
+      );
+    },
+    [scale]
+  );
 
   // 虚数「i」（180度回転した ！ ）を「22」に割り込ませる判定
   const tryInsertImag = useCallback(
@@ -97,7 +97,7 @@ export const Stage11: React.FC<StageProps> = ({
       }
       return false;
     },
-    [hasImag]
+    [checkHit, hasImag]
   );
 
   // 階乗「!」（未回転の ！ ）を「3」の後ろに置く判定
@@ -109,7 +109,7 @@ export const Stage11: React.FC<StageProps> = ({
       }
       return false;
     },
-    [hasFact]
+    [checkHit, hasFact]
   );
 
   // 小数点「.」（分解した点 ・ ）を「5」の前に置く判定 → 0.5 に変化
@@ -119,10 +119,10 @@ export const Stage11: React.FC<StageProps> = ({
         const rect = fiveTargetRef.current.getBoundingClientRect();
         // 「5」の左側〜中心付近へのドロップを判定
         if (
-          point.x >= rect.left - 45 &&
-          point.x <= rect.right + 12 &&
-          point.y >= rect.top - 45 &&
-          point.y <= rect.bottom + 45
+          point.x >= rect.left - 45 * scale &&
+          point.x <= rect.right + 12 * scale &&
+          point.y >= rect.top - 45 * scale &&
+          point.y <= rect.bottom + 45 * scale
         ) {
           setHasDot(true);
           return true;
@@ -130,7 +130,7 @@ export const Stage11: React.FC<StageProps> = ({
       }
       return false;
     },
-    [hasDot]
+    [hasDot, scale]
   );
 
   // 別解「!=」（未回転の ！ ）の挿入判定
@@ -142,7 +142,7 @@ export const Stage11: React.FC<StageProps> = ({
       }
       return false;
     },
-    [hasNeq]
+    [checkHit, hasNeq]
   );
 
   // 縦棒（bar）と点（dot）を重ねて「！」に再結合する判定
@@ -150,7 +150,7 @@ export const Stage11: React.FC<StageProps> = ({
     if (draggedPart.type !== 'bar' && draggedPart.type !== 'dot') return false;
 
     const targetType = draggedPart.type === 'bar' ? 'dot' : 'bar';
-    const MERGE_DISTANCE = 52;
+    const MERGE_DISTANCE = 52 * scale;
 
     for (const candidate of parts) {
       if (candidate.used || candidate.id === draggedPart.id || candidate.type !== targetType) {
@@ -217,7 +217,7 @@ export const Stage11: React.FC<StageProps> = ({
       return true;
     });
     return () => onHeaderExclamationDrop(null);
-  }, [onHeaderExclamationDrop, tryInsertImag, tryInsertFact, tryInsertNeq]);
+  }, [onHeaderExclamationDrop, toStageCenterOffset, tryInsertImag, tryInsertFact, tryInsertNeq]);
 
   // インライン「！」の分解（ダブルクリック）
   const splitInlineExcl = (source: 'title' | 'guide', e: React.MouseEvent) => {
@@ -349,8 +349,9 @@ export const Stage11: React.FC<StageProps> = ({
             whileDrag={{ scale: 1.35, cursor: 'grabbing', zIndex: 80 }}
             onClick={(e) => invertInlineExcl('title', e)}
             onDoubleClick={(e) => splitInlineExcl('title', e)}
-            onDragEnd={(_e, info) => {
-              if (tryInsertFact(info.point) || tryInsertNeq(info.point)) {
+            onDragEnd={(e, info) => {
+              const dropPoint = getDragClientPoint(e, info.point);
+              if (tryInsertFact(dropPoint) || tryInsertNeq(dropPoint)) {
                 setTitleExclDone(true);
               }
             }}
@@ -557,8 +558,9 @@ export const Stage11: React.FC<StageProps> = ({
             whileDrag={{ scale: 1.6, color: '#ff6b81', cursor: 'grabbing', zIndex: 80 }}
             onClick={(e) => invertInlineExcl('guide', e)}
             onDoubleClick={(e) => splitInlineExcl('guide', e)}
-            onDragEnd={(_e, info) => {
-              if (tryInsertFact(info.point) || tryInsertNeq(info.point)) {
+            onDragEnd={(e, info) => {
+              const dropPoint = getDragClientPoint(e, info.point);
+              if (tryInsertFact(dropPoint) || tryInsertNeq(dropPoint)) {
                 setGuideExclDone(true);
               }
             }}
@@ -608,16 +610,17 @@ export const Stage11: React.FC<StageProps> = ({
                   splitFloatingExcl(part.id, e);
                 }
               }}
-              onDragEnd={(_e, info) => {
+              onDragEnd={(e, info) => {
+                const dropPoint = getDragClientPoint(e, info.point);
                 // 1. 「！」（逆さまなら虚数 i、正位置なら階乗 3! または !=）の挿入判定
                 if (part.type === 'exclamation') {
-                  if (part.isInverted && tryInsertImag(info.point)) {
+                  if (part.isInverted && tryInsertImag(dropPoint)) {
                     setParts((prev) =>
                       prev.map((p) => (p.id === part.id ? { ...p, used: true } : p))
                     );
                     return;
                   }
-                  if (!part.isInverted && (tryInsertFact(info.point) || tryInsertNeq(info.point))) {
+                  if (!part.isInverted && (tryInsertFact(dropPoint) || tryInsertNeq(dropPoint))) {
                     setParts((prev) =>
                       prev.map((p) => (p.id === part.id ? { ...p, used: true } : p))
                     );
@@ -626,7 +629,7 @@ export const Stage11: React.FC<StageProps> = ({
                 }
 
                 // 2. 点「・」の挿入判定（5 の前に置くと 0.5 になる）
-                if (part.type === 'dot' && tryInsertDot(info.point)) {
+                if (part.type === 'dot' && tryInsertDot(dropPoint)) {
                   setParts((prev) =>
                     prev.map((p) => (p.id === part.id ? { ...p, used: true } : p))
                   );
@@ -634,7 +637,7 @@ export const Stage11: React.FC<StageProps> = ({
                 }
 
                 // 3. パーツ同士を重ねて「！」に再結合
-                tryMergeParts(part, info.point);
+                tryMergeParts(part, dropPoint);
               }}
               style={{
                 position: 'absolute',
