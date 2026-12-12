@@ -15,6 +15,7 @@ import { Stage13 } from '../stages/Stage13';
 import { Stage14 } from '../stages/Stage14';
 import { Stage15 } from '../stages/Stage15';
 import { Stage16 } from '../stages/Stage16';
+import { Stage17 } from '../stages/Stage17';
 
 export const STAGES: StageDefinition[] = [
   {
@@ -100,7 +101,7 @@ export const STAGES: StageDefinition[] = [
   title: 'Stage 14: 壊れた時計',
   author: 'koyamauti',
   component: Stage14,
-},
+  },
   {
     id: 'stage-15',
     title: 'Stage 15: 鏡と重り',
@@ -112,5 +113,11 @@ export const STAGES: StageDefinition[] = [
     title: 'Stage 16: モールス信号',
     author: 'koyamauti',
     component: Stage16,
+  },
+  {
+    id: 'stage-17',
+    title: 'Stage 17: 壊れた所持数スロット',
+    author: 'koyamauti',
+    component: Stage17,
   }
 ];
