@@ -43,7 +43,7 @@ export const Stage10: React.FC<StageProps> = ({
   const [parts, setParts] = useState<FloatingPart[]>([]);
 
   useEffect(() => {
-    setHint('分解しすぎても大丈夫！縦棒「|」と点「・」を重ねるようにドラッグすると、再び「！」に合体します。');
+    setHint('分解した点は小数点にできるかも？');
   }, [setHint]);
 
   // クリア判定：|-2.5| + 3! = 8.5 または != 別解
@@ -55,7 +55,7 @@ export const Stage10: React.FC<StageProps> = ({
       const timer = setTimeout(() => {
         if (!isStandardClear && isAltClear) {
           onClear(
-            '別解クリア！プログラマー発想の「!=」も正解です！\n（※実は「！」を3つ使って |-2.5| + 3! = 8.5 を作る王道ルートもあります）'
+            '別解クリア！「!=」も正解です！\n（※「！」を3つ使って |-2.5| + 3! = 8.5 を作るルートもあります）'
           );
         } else {
           onClear();
