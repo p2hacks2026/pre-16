@@ -20,6 +20,7 @@ const ENEMIES: EnemyData[] = [
   { name: 'オーク', hp: 200, atk: 27, exp: 50, img: orcImage },
   { name: 'ドラゴン', hp: 410, atk: 30, exp: 100, img: dragonImage },
 ];
+const ORC_INDEX = 2;
 
 const WEAPON_DATA: Record<string, { name: string; atk: number }> = {
   '!': { name: '感嘆符の剣（!）', atk: 5 },
@@ -52,6 +53,14 @@ function getMarksUntilNextUpgrade(count: number): number {
   if (count < 5) return 5 - count;
   if (count < 9) return 9 - count;
   return 0;
+}
+
+function getEncounterLogText(enemyName: string, index: number): string {
+  const cleanedName = enemyName.replace(/[!！]/g, '');
+  if (index === ORC_INDEX) {
+    return `${cleanedName} があらわれた。`;
+  }
+  return `${cleanedName} があらわれた`;
 }
 
 export const Stage03: React.FC<StageProps> = ({ onClear, onFail, setHint }) => {
@@ -94,7 +103,7 @@ export const Stage03: React.FC<StageProps> = ({ onClear, onFail, setHint }) => {
   });
 
   useEffect(() => {
-    setHint('敵の名前やバトルログから記号をドラッグして武器にしよう！「？」は振ることで「！」に変化するぞ。');
+    setHint('敵の名前やバトルログから記号をドラッグして武器にしよう！「？」は振ることで「！」に変化。オーク戦では「ー」に「。」を重ねると「！」になる。');
   }, [setHint]);
 
   const updateStatus = (text: string) => {
@@ -264,6 +273,29 @@ export const Stage03: React.FC<StageProps> = ({ onClear, onFail, setHint }) => {
       return;
     }
 
+    if (finalChar === '。') {
+      if (player.weapon !== 'ー') {
+        updateStatus('「。」だけでは武器にならない。先にオークの「ー」を装備しよう。');
+        return;
+      }
+
+      if (ds.source === 'log' && currentLogText[ds.charIndex] === originalChar) {
+        const remainingSourceText =
+          currentLogText.slice(0, ds.charIndex) + currentLogText.slice(ds.charIndex + 1);
+        const nextWeapon = '！';
+        setCurrentLogText(remainingSourceText);
+        setPlayer((prev) => ({
+          ...prev,
+          weapon: nextWeapon,
+        }));
+        const logText = applyEnemyRetaliation(
+          'メッセージ文章の「。」を重ねて、伸ばし棒を「！」に変化させた。'
+        );
+        updateStatus(logText);
+        return;
+      }
+    }
+
     if (WEAPON_DATA[finalChar]) {
       let stolenFrom = '';
       let remainingSourceText = '';
@@ -394,7 +426,7 @@ export const Stage03: React.FC<StageProps> = ({ onClear, onFail, setHint }) => {
     setEnemyIndex(nextIdx);
     setEnemy({ ...nextData, maxHp: nextData.hp });
     setPhase('battle');
-    setCurrentLogText(`${nextData.name.replace(/[!！]/g, '')} があらわれた`);
+    setCurrentLogText(getEncounterLogText(nextData.name, nextIdx));
     setStatusText('');
   };
 
