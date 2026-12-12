@@ -1,24 +1,23 @@
 /* 全体のベース設定 */
-* {
+ .stage03-root,
+.stage03-root * {
     box-sizing: border-box;
     margin: 0;
     padding: 0;
 }
 
-body {
+.stage03-root {
     background-color: #6f6f6f;
     color: #ffffff;
     font-family: "Hiragino Kaku Gothic ProN", "Meiryo", sans-serif;
     display: flex;
     justify-content: center;
     align-items: center;
-    min-height: 100vh;
-    padding: 20px;
     line-height: 1.6;
 }
 
 /* ゲーム画面全体の枠（PC向けに横長ワイド化） */
-.game-container {
+.stage03-root .game-container {
     width: 100%;
     max-width: 1120px;
     background-color: rgba(35, 35, 50, 0.85);
@@ -32,13 +31,13 @@ body {
 }
 
 /* タイトルヘッダー */
-.game-header {
+.stage03-root .game-header {
     text-align: center;
     border-bottom: 2px solid rgba(255, 255, 255, 0.18);
     padding-bottom: 10px;
 }
 
-.game-title {
+.stage03-root .game-title {
     font-size: 26px;
     letter-spacing: 6px;
     color: #ffdd00;
@@ -46,7 +45,7 @@ body {
 }
 
 /* RPG風ウィンドウの共通スタイル */
-.window-box {
+.stage03-root .window-box {
     background-color: rgba(15, 15, 26, 0.8);
     border: 3px solid #ffffff;
     border-radius: 10px;
@@ -54,7 +53,7 @@ body {
 }
 
 /* メインの横並び2カラム構成（左：敵エリア / 右：主人公＆コマンド） */
-.battle-main-grid {
+.stage03-root .battle-main-grid {
     display: grid;
     grid-template-columns: 1fr 1.25fr;
     gap: 18px;
@@ -62,7 +61,7 @@ body {
 }
 
 /* ① 左カラム：敵エリア */
-.enemy-area {
+.stage03-root .enemy-area {
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -72,14 +71,14 @@ body {
     padding: 20px;
 }
 
-.enemy-status {
+.stage03-root .enemy-status {
   width: 260px;
   text-align: center;
   margin-bottom: 16px;
 }
 
 /* モンスター画像を貼る専用スペース */
-.enemy-image-box {
+.stage03-root .enemy-image-box {
     width: 220px;
     height: 220px;
     border: 2px dashed rgba(255, 255, 255, 0.35);
@@ -93,19 +92,19 @@ body {
 }
 
 
-.enemy-image-box img {
+.stage03-root .enemy-image-box img {
     width: 100%;
     height: 100%;
     object-fit: contain; /* 枠の中に1体まるごと綺麗に収める */
 }
 
-.img-placeholder {
+.stage03-root .img-placeholder {
     font-size: 13px;
     color: rgba(255, 255, 255, 0.5);
     line-height: 1.4;
 }
 
-#e-name {
+.stage03-root #e-name {
     font-size: 42px;
     font-weight: bold;
     letter-spacing: 4px;
@@ -113,61 +112,61 @@ body {
     margin: 4px 0;
 }
 
-.enemy-hp-box {
+.stage03-root .enemy-hp-box {
     font-size: 18px;
     color: #ff9999;
     margin-top: 4px;
 }
 
 /* 1文字ずつのパーツ（奪える文字の演出） */
-.draggable-char {
+.stage03-root .draggable-char {
     display: inline-block;
     cursor: grab;
     user-select: none;
     transition: transform 0.15s, color 0.15s;
 }
 
-.draggable-char:hover {
+.stage03-root .draggable-char:hover {
     color: #ffdd00;
     transform: translateY(-3px);
 }
 
-.draggable-char:active {
+.stage03-root .draggable-char:active {
     cursor: grabbing;
 }
 
 /* ドラゴンの「ド」分解ギミック用 */
-.dragon-do-source {
+.stage03-root .dragon-do-source {
     position: relative;
     display: inline-block;
 }
-.dragon-do-hit {
+.stage03-root .dragon-do-hit {
     position: absolute;
     display: block;
     opacity: 0;
     cursor: grab;
     z-index: 3;
 }
-.dragon-do-stroke {
+.stage03-root .dragon-do-stroke {
     left: 0;
     top: 0;
     width: 55%;
     height: 100%;
 }
-.dragon-do-dakuten {
+.stage03-root .dragon-do-dakuten {
     right: 0;
     top: 0;
     width: 55%;
     height: 45%;
 }
-.dragon-do-mask {
+.stage03-root .dragon-do-mask {
     position: absolute;
     display: block;
     background: #171729;
     pointer-events: none;
     z-index: 2;
 }
-.dragon-do-stroke-mask {
+.stage03-root .dragon-do-stroke-mask {
     left: 0.1em;
     top: 0;
     width: 0.35em;
@@ -175,7 +174,7 @@ body {
 }
 
 /* 右カラム全体の縦並び */
-.right-column {
+.stage03-root .right-column {
     display: flex;
     flex-direction: column;
     justify-content: space-between;
@@ -183,14 +182,14 @@ body {
 }
 
 /* ② 主人公ステータス＆スロットエリア */
-.player-area {
+.stage03-root .player-area {
     display: flex;
     flex-direction: column;
     gap: 16px;
     flex: 1;
 }
 
-.status-bar {
+.stage03-root .status-bar {
     display: flex;
     flex-wrap: wrap;
     justify-content: space-between;
@@ -201,30 +200,30 @@ body {
     font-size: 16px;
 }
 
-.status-bar strong {
+.stage03-root .status-bar strong {
     color: #4facfe;
 }
 
-.slots-grid {
+.stage03-root .slots-grid {
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 14px;
     flex: 1;
 }
 
-.slot-group {
+.stage03-root .slot-group {
     display: flex;
     flex-direction: column;
     gap: 6px;
 }
 
-.slot-label {
+.stage03-root .slot-label {
     font-size: 13px;
     color: #ccc;
 }
 
 /* 装備スロットの見た目 */
-#weapon-slot {
+.stage03-root #weapon-slot {
     flex: 1;
     min-height: 64px;
     padding: 10px 12px;
@@ -239,14 +238,14 @@ body {
     text-align: center;
     transition: background-color 0.2s, transform 0.2s;
 }
-#weapon-slot.drag-over {
+.stage03-root #weapon-slot.drag-over {
     background-color: rgba(79, 172, 254, 0.35);
     border-style: solid;
     transform: scale(1.03);
 }
 
 /* 合成スペースの見た目 */
-#craft-slot {
+.stage03-root #craft-slot {
     flex: 1;
     min-height: 64px;
     padding: 10px 12px;
@@ -261,14 +260,14 @@ body {
     text-align: center;
     transition: background-color 0.2s, transform 0.2s;
 }
-#craft-slot.drag-over {
+.stage03-root #craft-slot.drag-over {
     background-color: rgba(46, 204, 113, 0.35);
     border-style: solid;
     transform: scale(1.03);
 }
 
 /* ③ 行動コマンドエリア */
-.command-area {
+.stage03-root .command-area {
     display: flex;
     justify-content: center;
     align-items: center;
@@ -276,7 +275,7 @@ body {
     padding: 16px;
 }
 
-.rpg-btn {
+.stage03-root .rpg-btn {
     background-color: #090912;
     color: #ffffff;
     border: 3px solid #ffffff;
@@ -288,36 +287,36 @@ body {
     transition: all 0.15s;
 }
 
-.rpg-btn:hover {
+.stage03-root .rpg-btn:hover {
     background-color: #ffdd00;
     color: #090912;
     border-color: #ffdd00;
     transform: translateY(-2px);
 }
 
-.rpg-btn:hover::before {
+.stage03-root .rpg-btn:hover::before {
     content: "▶ ";
 }
 
-.next-btn {
+.stage03-root .next-btn {
     border-color: #2ecc71;
     color: #2ecc71;
 }
-.next-btn:hover {
+.stage03-root .next-btn:hover {
     background-color: #2ecc71;
     color: #090912;
     border-color: #2ecc71;
 }
 
 /* ④ バトルログエリア（下部横幅いっぱい） */
-.log-area {
+.stage03-root .log-area {
     display: flex;
     flex-direction: column;
     gap: 8px;
     min-height: 110px;
 }
 
-#log {
+.stage03-root #log {
     font-size: 22px;
     font-weight: bold;
     letter-spacing: 1.5px;
@@ -327,7 +326,7 @@ body {
     padding-bottom: 6px;
 }
 
-#status {
+.stage03-root #status {
     font-size: 15px;
     color: #cccccc;
     min-height: 24px;

@@ -1,10 +1,11 @@
 import type { StageDefinition } from './types';
 import { Stage01_Sample } from '../stages/Stage01_Sample';
 import { Stage02 } from '../stages/Stage02';
-import { Stage03 } from '../stages/Stage03';
+import { Stage03 } from '../stages/Stage03/Stage03_RPG';
 import { Stage04 } from '../stages/Stage04';
 import { Stage05 } from '../stages/Stage05';
 import { Stage06 } from '../stages/Stage06';
+import { Stage08 } from '../stages/stage08';
 import { Stage09 } from '../stages/Stage09';
 import { Stage10 } from '../stages/Stage10';
 import { Stage11 } from '../stages/Stage11';
@@ -26,7 +27,7 @@ export const STAGES: StageDefinition[] = [
   },
   {
     id: 'stage-03',
-    title: 'Stage 3: RPGの世界',
+    title: 'Stage 3: 文字奪取RPG',
     author: 'Member',
     component: Stage03,
   },
@@ -49,6 +50,11 @@ export const STAGES: StageDefinition[] = [
     component: Stage06,
   },
   {
+    id: 'stage-08',
+    title: 'Stage 8: 文章修正',
+    author: 'Eita',
+    component: Stage08,
+  }
     id: 'stage-09',
     title: 'Stage 9: 分解と絶対値',
     author: 'koyamauti',
