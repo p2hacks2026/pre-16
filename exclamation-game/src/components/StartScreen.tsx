@@ -1,0 +1,468 @@
+import React, { useRef, useState } from 'react';
+import { motion } from 'framer-motion';
+import { STAGES } from '../core/stageRegistry';
+
+interface StartScreenProps {
+  onStartGame: (stageIndex?: number) => void;
+}
+
+export const StartScreen: React.FC<StartScreenProps> = ({ onStartGame }) => {
+  const [showStageGrid, setShowStageGrid] = useState(false);
+
+  // 「M!X」中央の「！」のインタラクション状態
+  const [isInverted, setIsInverted] = useState(false);
+  const [isSplit, setIsSplit] = useState(false);
+  const [isDraggingExcl, setIsDraggingExcl] = useState(false);
+  const [hasMoved, setHasMoved] = useState(false);
+  const [isRedActivated, setIsRedActivated] = useState(false);
+
+  const isDraggingRef = useRef(false);
+  const playBtnRef = useRef<HTMLButtonElement>(null);
+
+  // PLAYボタンの上にパーツをドロップしたら赤く点灯する隠しギミック
+  const checkDropOnPlay = (el: HTMLElement | null, fallbackPoint: { x: number; y: number }) => {
+    if (!playBtnRef.current) return;
+    const btnRect = playBtnRef.current.getBoundingClientRect();
+
+    let cx = fallbackPoint.x;
+    let cy = fallbackPoint.y;
+    if (el) {
+      const rect = el.getBoundingClientRect();
+      cx = rect.left + rect.width / 2;
+      cy = rect.top + rect.height / 2;
+    }
+
+    if (
+      cx >= btnRect.left - 24 &&
+      cx <= btnRect.right + 24 &&
+      cy >= btnRect.top - 24 &&
+      cy <= btnRect.bottom + 24
+    ) {
+      setIsRedActivated(true);
+    }
+  };
+
+  const handleResetLogo = () => {
+    setIsSplit(false);
+    setIsInverted(false);
+    setIsDraggingExcl(false);
+    setHasMoved(false);
+    setIsRedActivated(false);
+  };
+
+  return (
+    <div
+      style={{
+        width: '100%',
+        height: '100%',
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: 'center',
+        justifyContent: 'center',
+        position: 'relative',
+        userSelect: 'none',
+        backgroundColor: '#16161a',
+        // 『Q』風の黒板・方眼グリッド背景
+        backgroundImage:
+          'linear-gradient(rgba(255,255,255,0.03) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.03) 1px, transparent 1px)',
+        backgroundSize: '40px 40px',
+        fontFamily: '"Helvetica Neue", Arial, "Hiragino Kaku Gothic ProN", sans-serif',
+      }}
+    >
+      {!showStageGrid ? (
+        <>
+          {/* 『Q』アイコン風の太枠角丸エンブレムバッジ */}
+          <div
+            style={{
+              position: 'relative',
+              padding: '28px 52px',
+              borderRadius: '32px',
+              border: `4px solid ${isRedActivated ? '#ff4757' : '#f5f6fa'}`,
+              backgroundColor: '#1a1a20',
+              boxShadow: isRedActivated
+                ? '0 12px 36px rgba(255, 71, 87, 0.28)'
+                : '0 12px 32px rgba(0, 0, 0, 0.45)',
+              transition: 'border-color 0.25s ease, box-shadow 0.25s ease',
+              marginBottom: '26px',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            {/* メインタイトル「M!X」 */}
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: '8px',
+                fontSize: '136px',
+                fontWeight: '900',
+                lineHeight: 1,
+                letterSpacing: '2px',
+              }}
+            >
+              {/* 左文字「M」 */}
+              <span style={{ color: '#f5f6fa' }}>M</span>
+
+              {/* 中央の「！」スロット（引き抜くと点線ソケットが現れる） */}
+              <div
+                style={{
+                  position: 'relative',
+                  width: '64px',
+                  height: '136px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <div
+                  style={{
+                    position: 'absolute',
+                    inset: '6px 4px',
+                    borderRadius: '12px',
+                    border:
+                      hasMoved || isSplit
+                        ? '2px dashed rgba(245, 246, 250, 0.22)'
+                        : '2px solid transparent',
+                    pointerEvents: 'none',
+                    transition: 'border-color 0.25s ease',
+                  }}
+                />
+
+                {!isSplit ? (
+                  /* 外側：ドラッグ移動専用 / 内側：回転・拡大アニメーション専用 */
+                  <motion.div
+                    drag
+                    dragMomentum={false}
+                    onDragStart={() => {
+                      isDraggingRef.current = true;
+                      setIsDraggingExcl(true);
+                      setHasMoved(true);
+                    }}
+                    onClick={() => {
+                      if (!isDraggingRef.current) {
+                        setIsInverted((prev) => !prev);
+                      }
+                    }}
+                    onDoubleClick={() => {
+                      setIsSplit(true);
+                    }}
+                    onDragEnd={(e, info) => {
+                      setIsDraggingExcl(false);
+                      checkDropOnPlay(e.currentTarget as HTMLElement, info.point);
+                      setTimeout(() => {
+                        isDraggingRef.current = false;
+                      }, 50);
+                    }}
+                    style={{
+                      position: 'relative',
+                      zIndex: isDraggingExcl ? 60 : 20,
+                      cursor: isDraggingExcl ? 'grabbing' : 'grab',
+                    }}
+                  >
+                    <motion.div
+                      animate={{
+                        rotate: isInverted ? 180 : 0,
+                        scale: isDraggingExcl ? 1.15 : 1,
+                      }}
+                      whileHover={{ scale: 1.08 }}
+                      transition={{ type: 'spring', stiffness: 280, damping: 20 }}
+                      style={{
+                        fontSize: '136px',
+                        fontWeight: '900',
+                        lineHeight: 1,
+                        color: isInverted ? '#70a1ff' : '#ff4757',
+                        textShadow: isDraggingExcl
+                          ? isInverted
+                            ? '0 0 24px rgba(112, 161, 255, 0.75)'
+                            : '0 0 24px rgba(255, 71, 87, 0.75)'
+                          : 'none',
+                        padding: '0 8px',
+                      }}
+                    >
+                      !
+                    </motion.div>
+                  </motion.div>
+                ) : (
+                  /* ダブルクリックで分解された「|」と「・」 */
+                  <>
+                    <motion.div
+                      drag
+                      dragMomentum={false}
+                      initial={{ x: -24, y: -22 }}
+                      onDragEnd={(e, info) =>
+                        checkDropOnPlay(e.currentTarget as HTMLElement, info.point)
+                      }
+                      style={{
+                        position: 'absolute',
+                        zIndex: 50,
+                        cursor: 'grab',
+                      }}
+                    >
+                      <motion.div
+                        initial={{ scale: 0.7 }}
+                        animate={{ scale: 1 }}
+                        whileHover={{ scale: 1.12 }}
+                        whileTap={{ scale: 1.2 }}
+                        style={{
+                          fontSize: '116px',
+                          fontWeight: 'bold',
+                          lineHeight: 1,
+                          color: '#f5f6fa',
+                          padding: '0 12px',
+                        }}
+                      >
+                        |
+                      </motion.div>
+                    </motion.div>
+
+                    <motion.div
+                      drag
+                      dragMomentum={false}
+                      initial={{ x: 28, y: 44 }}
+                      onDragEnd={(e, info) =>
+                        checkDropOnPlay(e.currentTarget as HTMLElement, info.point)
+                      }
+                      style={{
+                        position: 'absolute',
+                        zIndex: 50,
+                        cursor: 'grab',
+                      }}
+                    >
+                      <motion.div
+                        initial={{ scale: 0.7 }}
+                        animate={{ scale: 1 }}
+                        whileHover={{ scale: 1.18 }}
+                        whileTap={{ scale: 1.25 }}
+                        style={{
+                          fontSize: '86px',
+                          fontWeight: '900',
+                          lineHeight: 1,
+                          color: '#ff4757',
+                          padding: '0 12px',
+                        }}
+                      >
+                        ・
+                      </motion.div>
+                    </motion.div>
+                  </>
+                )}
+              </div>
+
+              {/* 右文字「X」 */}
+              <span style={{ color: '#f5f6fa' }}>X</span>
+            </div>
+          </div>
+
+          {/* 『Q』風の問題文スタイルキャッチコピー */}
+          <div
+            style={{
+              fontSize: '20px',
+              fontWeight: 'bold',
+              letterSpacing: '3px',
+              color: '#f5f6fa',
+              marginBottom: '8px',
+            }}
+          >
+            画面内の「！」をすべて使え
+          </div>
+          <div
+            style={{
+              fontSize: '12px',
+              letterSpacing: '2px',
+              color: '#747d8c',
+              marginBottom: '40px',
+            }}
+          >
+            DRAG / CLICK TO ROTATE / DOUBLE-CLICK TO SPLIT
+          </div>
+
+          {/* シンプルな白黒＋赤アクセントのボタン群 */}
+          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '14px' }}>
+            <motion.button
+              ref={playBtnRef}
+              onClick={() => onStartGame(0)}
+              whileHover={{ scale: 1.04 }}
+              whileTap={{ scale: 0.96 }}
+              style={{
+                width: '240px',
+                padding: '15px 0',
+                fontSize: '22px',
+                fontWeight: '900',
+                letterSpacing: '4px',
+                borderRadius: '6px',
+                border: isRedActivated ? '2px solid #ff4757' : '2px solid #f5f6fa',
+                backgroundColor: isRedActivated ? '#ff4757' : '#f5f6fa',
+                color: isRedActivated ? '#ffffff' : '#16161a',
+                boxShadow: isRedActivated ? '0 8px 24px rgba(255, 71, 87, 0.45)' : 'none',
+                cursor: 'pointer',
+                transition: 'all 0.25s ease',
+              }}
+            >
+              PLAY
+            </motion.button>
+
+            <motion.button
+              onClick={() => setShowStageGrid(true)}
+              whileHover={{ scale: 1.03, borderColor: '#f5f6fa', color: '#f5f6fa' }}
+              whileTap={{ scale: 0.97 }}
+              style={{
+                width: '240px',
+                padding: '11px 0',
+                fontSize: '14px',
+                fontWeight: 'bold',
+                letterSpacing: '3px',
+                borderRadius: '6px',
+                border: '1px solid #57606f',
+                backgroundColor: 'transparent',
+                color: '#a4b0be',
+                cursor: 'pointer',
+              }}
+            >
+              STAGE ({STAGES.length})
+            </motion.button>
+          </div>
+
+          {/* タイトルロゴを動かした後のリセットリンク */}
+          {(hasMoved || isSplit || isInverted || isRedActivated) && (
+            <button
+              onClick={handleResetLogo}
+              style={{
+                position: 'absolute',
+                bottom: '22px',
+                right: '26px',
+                background: 'none',
+                border: 'none',
+                color: '#747d8c',
+                fontSize: '12px',
+                letterSpacing: '1px',
+                cursor: 'pointer',
+                textDecoration: 'underline',
+              }}
+            >
+              RESET M!X
+            </button>
+          )}
+        </>
+      ) : (
+        /* 『Q』風の正方形ナンバリング・ステージセレクト画面 */
+        <motion.div
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          style={{
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            width: '100%',
+            maxWidth: '720px',
+          }}
+        >
+          <div
+            style={{
+              fontSize: '13px',
+              letterSpacing: '4px',
+              color: '#747d8c',
+              fontWeight: 'bold',
+              marginBottom: '6px',
+            }}
+          >
+            SELECT QUESTION
+          </div>
+          <div
+            style={{
+              fontSize: '30px',
+              fontWeight: '900',
+              letterSpacing: '4px',
+              color: '#f5f6fa',
+              marginBottom: '28px',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '2px',
+            }}
+          >
+            <span>M</span>
+            <span style={{ color: '#ff4757' }}>!</span>
+            <span>X</span>
+            <span style={{ fontSize: '14px', color: '#747d8c', marginLeft: '12px', letterSpacing: '3px' }}>
+              PRIMARY
+            </span>
+          </div>
+
+          {/* 正方形タイルグリッド */}
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(5, 1fr)',
+              gap: '14px',
+              marginBottom: '32px',
+            }}
+          >
+            {STAGES.map((stage, idx) => (
+              <motion.button
+                key={stage.id}
+                onClick={() => onStartGame(idx)}
+                whileHover={{
+                  scale: 1.06,
+                  backgroundColor: '#f5f6fa',
+                  color: '#16161a',
+                  borderColor: '#f5f6fa',
+                }}
+                whileTap={{ scale: 0.95 }}
+                title={stage.title}
+                style={{
+                  width: '108px',
+                  height: '108px',
+                  borderRadius: '12px',
+                  border: '2px solid #3a3a45',
+                  backgroundColor: '#1e1e24',
+                  color: '#f5f6fa',
+                  cursor: 'pointer',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: '6px',
+                  transition: 'background-color 0.15s ease, color 0.15s ease',
+                }}
+              >
+                <span style={{ fontSize: '28px', fontWeight: '900', lineHeight: 1 }}>
+                  {String(idx + 1).padStart(2, '0')}
+                </span>
+                <span
+                  style={{
+                    fontSize: '10px',
+                    opacity: 0.7,
+                    maxWidth: '90px',
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  {stage.title}
+                </span>
+              </motion.button>
+            ))}
+          </div>
+
+          <button
+            onClick={() => setShowStageGrid(false)}
+            style={{
+              padding: '10px 28px',
+              fontSize: '13px',
+              fontWeight: 'bold',
+              letterSpacing: '2px',
+              borderRadius: '6px',
+              border: '1px solid #57606f',
+              backgroundColor: 'transparent',
+              color: '#a4b0be',
+              cursor: 'pointer',
+            }}
+          >
+            ← BACK
+          </button>
+        </motion.div>
+      )}
+    </div>
+  );
+};

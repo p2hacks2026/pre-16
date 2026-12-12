@@ -1,28 +1,14 @@
-import React, { useEffect, useState } from 'react';
+import React from 'react';
 
 interface GameViewportProps {
   children: React.ReactNode;
+  isDragging?: boolean;
 }
 
-export const GAME_WIDTH = 1280;
-export const GAME_HEIGHT = 720;
+export const GAME_WIDTH = 1024; // 元の広さが良ければ 1280 に戻してOK
+export const GAME_HEIGHT = 640; // 元の高さが良ければ 720 に戻してOK
 
-export const GameViewport: React.FC<GameViewportProps> = ({ children }) => {
-  const [scale, setScale] = useState(1);
-
-  useEffect(() => {
-    const updateScale = () => {
-      const scaleX = window.innerWidth / GAME_WIDTH;
-      const scaleY = window.innerHeight / GAME_HEIGHT;
-      // 画面内に収まる最大倍率を計算（余白を少し持たせるため 0.96 を掛ける）
-      setScale(Math.min(scaleX, scaleY) * 0.96);
-    };
-
-    updateScale();
-    window.addEventListener('resize', updateScale);
-    return () => window.removeEventListener('resize', updateScale);
-  }, []);
-
+export const GameViewport: React.FC<GameViewportProps> = ({ children, isDragging = false }) => {
   return (
     <div
       style={{
@@ -32,19 +18,19 @@ export const GameViewport: React.FC<GameViewportProps> = ({ children }) => {
         alignItems: 'center',
         justifyContent: 'center',
         backgroundColor: '#111111',
+        overflow: 'auto', // 万が一画面が極端に小さい場合だけスクロール可能にする
       }}
     >
       <div
         style={{
           width: `${GAME_WIDTH}px`,
           height: `${GAME_HEIGHT}px`,
-          transform: `scale(${scale})`,
-          transformOrigin: 'center center',
+          flexShrink: 0,
           backgroundColor: '#1e1e24',
           border: '2px solid #3a3a45',
           borderRadius: '8px',
           position: 'relative',
-          overflow: 'hidden',
+          overflow: isDragging ? 'visible' : 'hidden',
           boxShadow: '0 20px 50px rgba(0,0,0,0.7)',
         }}
       >
