@@ -94,7 +94,7 @@ export const Stage03: React.FC<StageProps> = ({ onClear, onFail, setHint }) => {
   });
 
   useEffect(() => {
-    setHint('敵の名前やバトルログから記号（! や ?）をドラッグして武器にしよう！');
+    setHint('敵の名前やバトルログから記号をドラッグして武器にしよう！「？」は振ることで「！」に変化するぞ。');
   }, [setHint]);
 
   const updateStatus = (text: string) => {
