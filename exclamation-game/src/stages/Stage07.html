@@ -56,6 +56,34 @@
         .rescue-panel p { position: relative; z-index: 2; margin: 0 0 12px; }
         .signal-stage { position: relative; width: 100%; height: min(184px, 100%); }
         .signal-field { position: absolute; z-index: 1; inset: 0; overflow: hidden; pointer-events: none; touch-action: none; }
+        .signal-targets {
+            position: absolute;
+            inset: 0;
+            pointer-events: none;
+        }
+        .signal-target-slot {
+            position: absolute;
+            display: inline-block;
+            transform: translate(-50%, -50%);
+            color: #ffffff;
+            text-shadow: 0 0 10px #ffffffcc;
+            font-weight: 700;
+            line-height: 1;
+            opacity: 0;
+            animation: signal-target-reveal 0.35s ease forwards, signal-cursor-blink 0.84s steps(2, end) infinite;
+        }
+        .signal-target-rod { font-size: 30px; letter-spacing: 1px; }
+        .signal-target-dot { font-size: 22px; transform: translate(-50%, -50%) scaleX(0.55); }
+        @keyframes signal-target-reveal {
+            from {
+                opacity: 0;
+                transform: translate(-50%, -50%) scale(0.7);
+            }
+            to {
+                opacity: 1;
+                transform: translate(-50%, -50%) scale(1);
+            }
+        }
         .signal-mark {
             display: inline-flex;
             flex-direction: column;
@@ -63,6 +91,16 @@
             gap: 1px;
             margin: 0 1px;
             vertical-align: middle;
+        }
+        @keyframes signal-cursor-blink {
+            0%, 49% {
+                opacity: 1;
+                text-shadow: 0 0 10px #ffffffcc;
+            }
+            50%, 100% {
+                opacity: 0.22;
+                text-shadow: none;
+            }
         }
         .signal-piece {
             display: block;
@@ -144,7 +182,9 @@
                 <section id="rescue-panel" class="rescue-panel" aria-live="polite" hidden>
                     <div class="signal-stage">
                         <p>主人公：「驚いて死んだ」<span id="signal-source"></span></p>
-                        <div id="signal-field" class="signal-field"></div>
+                        <div id="signal-field" class="signal-field">
+                            <div id="signal-targets" class="signal-targets" aria-hidden="true"></div>
+                        </div>
                     </div>
                 </section>
             </div>
@@ -375,6 +415,7 @@
                     }
                     source.appendChild(mark);
                 }
+                renderSignalTargets();
             }
 
             function resetSignalPuzzle() {
@@ -392,6 +433,31 @@
             function showSignalPuzzle() {
                 document.getElementById("rescue-panel").hidden = false;
                 resetSignalPuzzle();
+                renderSignalTargets();
+            }
+
+            function renderSignalTargets() {
+                const field = document.getElementById("signal-field");
+                const targets = document.getElementById("signal-targets");
+                if (!field || !targets) return;
+
+                const offsets = signalOffsets(field.clientWidth);
+                const rodWidth = field.clientWidth < 480 ? 20 : 24;
+                const startX = (field.clientWidth - offsets[offsets.length - 1] - rodWidth) / 2 + rodWidth / 2;
+                const targetY = field.clientHeight * 0.68;
+                const guideY = targetY + (field.clientWidth < 480 ? 18 : 20);
+
+                targets.textContent = "";
+                sosTarget.forEach((kind, index) => {
+                    const slot = document.createElement("span");
+                    slot.className = `signal-target-slot signal-target-${kind}`;
+                    slot.textContent = "_";
+                    slot.style.left = `${startX + offsets[index]}px`;
+                    slot.style.top = `${guideY}px`;
+                    const revealDelay = index * 0.16;
+                    slot.style.animationDelay = `${revealDelay}s, ${revealDelay + 0.35}s`;
+                    targets.appendChild(slot);
+                });
             }
 
             function hasSignalPattern(field) {
@@ -937,6 +1003,7 @@
                 keys.left = false;
                 keys.right = false;
             });
+            window.addEventListener("resize", renderSignalTargets);
 
             initializeSignalPuzzle();
             resetGame();
