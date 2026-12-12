@@ -1,6 +1,5 @@
 <!DOCTYPE html>
 <html lang="ja">
-
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -12,29 +11,11 @@
             color: #172033;
             background: #eef4ff;
         }
-
-        * {
-            box-sizing: border-box;
-        }
-
-        body {
-            margin: 0;
-            padding: 20px;
-        }
-
-        main {
-            width: min(960px, 100%);
-            margin: 0 auto;
-        }
-
-        h1 {
-            margin: 0 0 8px;
-        }
-
-        .help {
-            margin: 0 0 14px;
-        }
-
+        * { box-sizing: border-box; }
+        body { min-height: 100svh; margin: 0; padding: 20px; }
+        main { width: min(960px, 100%); margin: 0 auto; }
+        h1 { margin: 0 0 8px; }
+        .help { margin: 0 0 14px; }
         .game-shell {
             overflow: hidden;
             border: 3px solid #273656;
@@ -42,14 +23,15 @@
             background: #9de2ff;
             box-shadow: 0 8px 24px #1c315522;
         }
-
+        .game-stage { position: relative; }
         canvas {
             display: block;
-            width: 100%;
+            width: min(100%, calc((100svh - 320px) * 16 / 9));
             height: auto;
+            aspect-ratio: 16 / 9;
+            margin-inline: auto;
             touch-action: none;
         }
-
         .controls {
             display: flex;
             justify-content: space-between;
@@ -59,34 +41,21 @@
             padding: 12px;
             background: #fff;
         }
-
         .rescue-panel {
-            padding: 16px;
+            position: absolute;
+            inset: 0;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            overflow: hidden;
+            padding: 12px;
             color: #fff;
             background: #172033;
             text-align: center;
         }
-
-        .rescue-panel p {
-            position: relative;
-            z-index: 2;
-            margin: 0 0 12px;
-        }
-
-        .signal-stage {
-            position: relative;
-            height: 184px;
-        }
-
-        .signal-field {
-            position: absolute;
-            z-index: 1;
-            inset: 0;
-            overflow: hidden;
-            pointer-events: none;
-            touch-action: none;
-        }
-
+        .rescue-panel p { position: relative; z-index: 2; margin: 0 0 12px; }
+        .signal-stage { position: relative; width: 100%; height: min(184px, 100%); }
+        .signal-field { position: absolute; z-index: 1; inset: 0; overflow: hidden; pointer-events: none; touch-action: none; }
         .signal-mark {
             display: inline-flex;
             flex-direction: column;
@@ -95,7 +64,6 @@
             margin: 0 1px;
             vertical-align: middle;
         }
-
         .signal-piece {
             display: block;
             background: #ffcf42;
@@ -104,65 +72,19 @@
             touch-action: none;
             pointer-events: auto;
         }
-
-        .signal-piece:active {
-            cursor: grabbing;
-        }
-
-        .signal-piece.dragging {
-            z-index: 3;
-            filter: drop-shadow(0 0 5px #fff);
-        }
-
-        .signal-source.signal-rod {
-            order: 0;
-            width: 4px;
-            height: 12px;
-            border-radius: 4px;
-        }
-
-        .signal-source.signal-dot {
-            order: 1;
-            width: 5px;
-            height: 5px;
-            border-radius: 50%;
-        }
-
-        .signal-loose {
-            position: absolute;
-        }
-
-        .signal-loose.signal-rod {
-            width: 24px;
-            height: 6px;
-            border-radius: 4px;
-        }
-
-        .signal-loose.signal-dot {
-            width: 8px;
-            height: 8px;
-            border-radius: 50%;
-        }
-
-        .rescue-panel[hidden] {
-            display: none;
-        }
-
+        .signal-piece:active { cursor: grabbing; }
+        .signal-piece.dragging { z-index: 3; filter: drop-shadow(0 0 5px #fff); }
+        .signal-source.signal-rod { order: 0; width: 4px; height: 12px; border-radius: 4px; }
+        .signal-source.signal-dot { order: 1; width: 5px; height: 5px; border-radius: 50%; }
+        .signal-loose { position: absolute; }
+        .signal-loose.signal-rod { width: 24px; height: 6px; border-radius: 4px; }
+        .signal-loose.signal-dot { width: 8px; height: 8px; border-radius: 50%; }
+        .rescue-panel[hidden] { display: none; }
         @media (max-width: 560px) {
-            .signal-stage {
-                height: 160px;
-            }
-
-            .signal-loose.signal-rod {
-                width: 20px;
-            }
+            .signal-stage { height: min(160px, 100%); }
+            .signal-loose.signal-rod { width: 20px; }
         }
-
-        .control-group {
-            display: flex;
-            gap: 8px;
-        }
-
+        .control-group { display: flex; gap: 8px; }
         button {
             min-width: 54px;
             min-height: 44px;
@@ -176,49 +98,56 @@
             cursor: pointer;
             touch-action: manipulation;
         }
-
-        button:active {
-            transform: translateY(1px);
-            background: #20365f;
-        }
-
-        #restart {
-            background: #d84c3f;
-        }
-
-        .back-link {
-            margin-top: 16px;
-        }
-
+        button:active { transform: translateY(1px); background: #20365f; }
+        #restart { background: #d84c3f; }
+        .back-link { margin-top: 16px; }
         @media (max-width: 560px) {
-            body {
-                padding: 12px;
-            }
-
-            .controls {
-                justify-content: center;
-            }
-
-            .control-group {
-                justify-content: center;
-                width: 100%;
-            }
+            body { padding: 12px; }
+            .controls { justify-content: center; }
+            .control-group { justify-content: center; width: 100%; }
+        }
+        @media (max-height: 560px) and (orientation: landscape) {
+            body { padding: 8px; }
+            h1 { margin-bottom: 4px; font-size: 1.4rem; }
+            .help, .back-link { display: none; }
+            canvas { width: min(100%, calc((100svh - 140px) * 16 / 9)); }
+            .controls { gap: 6px; padding: 6px; }
+            button { min-height: 38px; padding: 6px 10px; }
+            .instructions { display: none; }
+        }
+        @media (max-height: 650px) and (orientation: portrait) {
+            body { padding: 8px; }
+            h1 { margin-bottom: 4px; font-size: 1.4rem; }
+            .help { margin-bottom: 6px; }
+            .instructions, .back-link { display: none; }
+            canvas { width: min(100%, max(160px, calc((100svh - 360px) * 16 / 9))); }
+            .controls { gap: 6px; padding: 6px; }
+            button { min-height: 38px; padding: 6px 10px; }
+        }
+        @media (max-height: 500px) and (orientation: portrait) {
+            .help { display: none; }
+        }
+        @media (min-width: 700px) and (min-height: 561px) {
+            body { padding: 8px; }
+            h1, .help, .instructions, .back-link { display: none; }
+            canvas { width: min(100%, calc((100svh - 112px) * 16 / 9)); }
         }
     </style>
 </head>
-
 <body>
     <main>
         <h1>ビックリ！アクション</h1>
         <p class="help">長いステージの最後にボスが待っている。敵は上から踏むと倒せる！</p>
         <section class="game-shell" aria-label="2Dアクションゲーム">
-            <canvas id="game" width="960" height="540" aria-label="横スクロールアクションゲーム"></canvas>
-            <section id="rescue-panel" class="rescue-panel" aria-live="polite" hidden>
-                <div class="signal-stage">
-                    <p>主人公：「驚いて死んだ」<span id="signal-source"></span></p>
-                    <div id="signal-field" class="signal-field"></div>
-                </div>
-            </section>
+            <div class="game-stage">
+                <canvas id="game" width="960" height="540" aria-label="横スクロールアクションゲーム"></canvas>
+                <section id="rescue-panel" class="rescue-panel" aria-live="polite" hidden>
+                    <div class="signal-stage">
+                        <p>主人公：「驚いて死んだ」<span id="signal-source"></span></p>
+                        <div id="signal-field" class="signal-field"></div>
+                    </div>
+                </section>
+            </div>
             <div class="controls">
                 <div class="control-group" aria-label="移動">
                     <button id="left" aria-label="左へ移動">◀</button>
@@ -231,8 +160,7 @@
                 </div>
             </div>
         </section>
-        <p>操作：A / D で移動、W / ↑でジャンプ、Space / S / Xで「!」を発射。3発撃ったらRでリロード（弾薬は無限）。上昇中にW /
-            ↑をもう一度押すと「!」を1つ使ってびっくりジャンプします。スマートフォンは画面下のボタンを使えます。</p>
+        <p class="instructions">操作：A / D で移動、W / ↑でジャンプ、Space / S / Xで「!」を発射。3発撃ったらRでリロード（弾薬は無限）。上昇中にW / ↑をもう一度押すと「!」を1つ使ってびっくりジャンプします。スマートフォンは画面下のボタンを使えます。</p>
         <p class="back-link"><a href="../index.html">文字奪取RPGに戻る</a></p>
     </main>
     <script>
@@ -241,6 +169,11 @@
             const ctx = canvas.getContext("2d");
             const width = canvas.width;
             const height = canvas.height;
+            const playerFont = "bold 54px system-ui, sans-serif";
+            ctx.font = playerFont;
+            const playerGlyphMetrics = ctx.measureText("!");
+            const playerWidth = playerGlyphMetrics.actualBoundingBoxLeft + playerGlyphMetrics.actualBoundingBoxRight;
+            const playerHeight = playerGlyphMetrics.actualBoundingBoxAscent + playerGlyphMetrics.actualBoundingBoxDescent;
             const worldWidth = 3380;
             const keys = { left: false, right: false };
             const platforms = [
@@ -343,7 +276,7 @@
             }
 
             function resetGame() {
-                player = { x: 48, y: 406, w: 28, h: 44, vy: 0, grounded: false, airJumpUsed: false, jumpFlash: 0, deathTimer: 0, health: 1, invulnerable: 0, ammo: 2, magazine: 3, shootCooldown: 0 };
+                player = { x: 50, y: 411, w: playerWidth, h: playerHeight, facing: 1, vy: 0, grounded: false, airJumpUsed: false, jumpFlash: 0, deathTimer: 0, health: 1, invulnerable: 0, ammo: 2, magazine: 3, shootCooldown: 0 };
                 pickups = initialPickups.map(item => ({ ...item, taken: false }));
                 enemies = initialEnemies.map(enemy => ({ ...enemy }));
                 shots = [];
@@ -500,6 +433,47 @@
                 return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
             }
 
+            function circleOverlapsRect(circle, rect) {
+                const closestX = Math.max(rect.x, Math.min(circle.x, rect.x + rect.w));
+                const closestY = Math.max(rect.y, Math.min(circle.y, rect.y + rect.h));
+                const dx = circle.x - closestX;
+                const dy = circle.y - closestY;
+                return dx * dx + dy * dy < circle.radius * circle.radius;
+            }
+
+            function roundedRectOverlaps(rect, shape, radius) {
+                const horizontalCenter = { x: shape.x + radius, y: shape.y, w: shape.w - radius * 2, h: shape.h };
+                const verticalCenter = { x: shape.x, y: shape.y + radius, w: shape.w, h: shape.h - radius * 2 };
+                if (overlaps(rect, horizontalCenter) || overlaps(rect, verticalCenter)) return true;
+                return [
+                    { x: shape.x + radius, y: shape.y + radius },
+                    { x: shape.x + shape.w - radius, y: shape.y + radius },
+                    { x: shape.x + radius, y: shape.y + shape.h - radius },
+                    { x: shape.x + shape.w - radius, y: shape.y + shape.h - radius }
+                ].some(point => circleOverlapsRect({ ...point, radius }, rect));
+            }
+
+            function triangleOverlapsRect(points, rect) {
+                const rectPoints = [
+                    { x: rect.x, y: rect.y },
+                    { x: rect.x + rect.w, y: rect.y },
+                    { x: rect.x + rect.w, y: rect.y + rect.h },
+                    { x: rect.x, y: rect.y + rect.h }
+                ];
+                const axes = [{ x: 1, y: 0 }, { x: 0, y: 1 }];
+                for (let index = 0; index < points.length; index++) {
+                    const start = points[index];
+                    const end = points[(index + 1) % points.length];
+                    axes.push({ x: -(end.y - start.y), y: end.x - start.x });
+                }
+                return axes.every(axis => {
+                    const triangleProjection = points.map(point => point.x * axis.x + point.y * axis.y);
+                    const rectProjection = rectPoints.map(point => point.x * axis.x + point.y * axis.y);
+                    return Math.max(...triangleProjection) > Math.min(...rectProjection)
+                        && Math.max(...rectProjection) > Math.min(...triangleProjection);
+                });
+            }
+
             function hurt() {
                 if (player.invulnerable > 0) return;
                 playSound("hit");
@@ -512,8 +486,11 @@
                 if (player.health <= 0) {
                     gameState = "lost";
                     message = boss.active ? "ボスに負けた……" : "ゲームオーバー！「やり直す」でもう一度挑戦。";
-                    if (boss.active) showSignalPuzzle();
-                    notifyHost("fail");
+                    if (boss.active) {
+                        showSignalPuzzle();
+                    } else {
+                        notifyHost("fail");
+                    }
                 }
             }
 
@@ -522,9 +499,12 @@
                     player.deathTimer += Math.min(dt, 0.033);
                     if (player.deathTimer >= 3) {
                         gameState = "lost";
-                        if (boss.active) showSignalPuzzle();
+                        if (boss.active) {
+                            showSignalPuzzle();
+                        } else {
+                            notifyHost("fail");
+                        }
                         playSound("death");
-                        notifyHost("fail");
                     }
                     return;
                 }
@@ -535,7 +515,9 @@
                 player.jumpFlash = Math.max(0, player.jumpFlash - step);
                 player.vy += 1900 * step;
                 player.vy = Math.min(player.vy, 900);
-                player.x += ((keys.right ? 1 : 0) - (keys.left ? 1 : 0)) * 270 * step;
+                const movementDirection = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
+                if (movementDirection !== 0) player.facing = movementDirection;
+                player.x += movementDirection * 270 * step;
                 player.x = Math.max(0, Math.min(worldWidth - player.w, player.x));
                 const wasFalling = player.vy > 0;
                 const oldBottom = player.y + player.h;
@@ -567,7 +549,15 @@
                 }
                 jumpQueued = false;
                 if (shootQueued && player.magazine > 0 && player.shootCooldown === 0) {
-                    shots.push({ x: player.x + player.w, y: player.y + 10, w: 25, h: 32, life: 1.5 });
+                    const shotWidth = 25;
+                    shots.push({
+                        x: player.facing > 0 ? player.x + player.w : player.x - shotWidth,
+                        y: player.y + 6,
+                        w: shotWidth,
+                        h: 32,
+                        direction: player.facing,
+                        life: 1.5
+                    });
                     player.magazine--;
                     player.shootCooldown = 0.32;
                     playSound("shoot");
@@ -575,7 +565,7 @@
                 shootQueued = false;
 
                 for (const item of pickups) {
-                    if (!item.taken && overlaps(player, { x: item.x - 14, y: item.y - 27, w: 30, h: 36 })) {
+                    if (!item.taken && circleOverlapsRect({ x: item.x, y: item.y - 13, radius: 13 }, player)) {
                         item.taken = true;
                         collected++;
                         player.health = 0;
@@ -591,7 +581,7 @@
                     enemy.x += enemy.dir * 72 * step;
                     if (enemy.x < enemy.min || enemy.x > enemy.max) enemy.dir *= -1;
                     const enemyBounds = { x: enemy.x, y: enemy.y + 8, w: 30, h: 32 };
-                    if (overlaps(player, enemyBounds)) {
+                    if (roundedRectOverlaps(player, enemyBounds, 10)) {
                         if (wasFalling && oldBottom < enemyBounds.y + enemyBounds.h) {
                             enemy.alive = false;
                             player.y = enemyBounds.y - player.h;
@@ -603,10 +593,10 @@
                     }
                 }
                 for (const shot of shots) {
-                    shot.x += 560 * step;
+                    shot.x += 560 * shot.direction * step;
                     shot.life -= step;
                     for (const enemy of enemies) {
-                        if (enemy.alive && overlaps(shot, { x: enemy.x, y: enemy.y, w: 30, h: 40 })) {
+                        if (enemy.alive && roundedRectOverlaps(shot, { x: enemy.x, y: enemy.y + 8, w: 30, h: 32 }, 10)) {
                             enemy.alive = false;
                             shot.life = 0;
                             playSound("stomp");
@@ -632,9 +622,9 @@
                         });
                         boss.attackTimer = 1.05;
                     }
-                    if (overlaps(player, { x: boss.x, y: boss.y, w: boss.w, h: boss.h })) hurt();
+                    if (roundedRectOverlaps(player, boss, 26)) hurt();
                     for (const shot of shots) {
-                        if (shot.life > 0 && overlaps(shot, { x: boss.x, y: boss.y, w: boss.w, h: boss.h })) {
+                        if (shot.life > 0 && roundedRectOverlaps(shot, boss, 26)) {
                             boss.health = Math.max(1, boss.health - 1);
                             boss.flash = 0.14;
                             shot.life = 0;
@@ -645,15 +635,20 @@
                 for (const shot of bossShots) {
                     shot.x += shot.vx * step;
                     shot.life -= step;
-                    if (overlaps(player, shot)) {
+                    if (roundedRectOverlaps(player, shot, 7)) {
                         hurt();
                         shot.life = 0;
                     }
                 }
-                bossShots = bossShots.filter(shot => shot.life > 0 && shot.x > 0 && shot.x < worldWidth);
-                shots = shots.filter(shot => shot.life > 0 && shot.x < worldWidth);
+                bossShots = bossShots.filter(shot => shot.life > 0 && shot.x + shot.w > 0 && shot.x < worldWidth);
+                shots = shots.filter(shot => shot.life > 0 && shot.x + shot.w > 0 && shot.x < worldWidth);
                 for (const spike of spikes) {
-                    if (overlaps(player, { x: spike.x, y: spike.y, w: spike.w, h: 24 })) hurt();
+                    const points = [
+                        { x: spike.x, y: spike.y + 24 },
+                        { x: spike.x + spike.w / 2, y: spike.y },
+                        { x: spike.x + spike.w, y: spike.y + 24 }
+                    ];
+                    if (triangleOverlapsRect(points, player)) hurt();
                 }
                 if (player.y > height + 80) hurt();
                 cameraX = Math.max(0, Math.min(worldWidth - width, player.x - width * 0.34));
@@ -705,12 +700,18 @@
                 for (const item of pickups) {
                     if (item.taken) continue;
                     ctx.fillStyle = "#ffca3a";
-                    ctx.font = "bold 38px system-ui, sans-serif";
-                    ctx.textAlign = "center";
-                    ctx.fillText("!", item.x, item.y);
+                    ctx.beginPath();
+                    ctx.arc(item.x, item.y - 13, 13, 0, Math.PI * 2);
+                    ctx.fill();
                     ctx.strokeStyle = "#a86200";
-                    ctx.lineWidth = 1;
-                    ctx.strokeText("!", item.x, item.y);
+                    ctx.lineWidth = 2;
+                    ctx.stroke();
+                    ctx.fillStyle = "#7a4b00";
+                    ctx.font = "bold 22px system-ui, sans-serif";
+                    ctx.textAlign = "center";
+                    ctx.textBaseline = "middle";
+                    ctx.fillText("!", item.x, item.y - 13);
+                    ctx.textBaseline = "alphabetic";
                 }
                 for (const enemy of enemies) {
                     if (!enemy.alive) continue;
@@ -730,13 +731,13 @@
                     ctx.fillStyle = "#f4d66c";
                     ctx.beginPath();
                     ctx.moveTo(boss.x + 22, boss.y + 12);
-                    ctx.lineTo(boss.x + 4, boss.y - 22);
+                    ctx.lineTo(boss.x + 28, boss.y + 2);
                     ctx.lineTo(boss.x + 48, boss.y + 4);
                     ctx.closePath();
                     ctx.fill();
                     ctx.beginPath();
                     ctx.moveTo(boss.x + boss.w - 22, boss.y + 12);
-                    ctx.lineTo(boss.x + boss.w - 4, boss.y - 22);
+                    ctx.lineTo(boss.x + boss.w - 28, boss.y + 2);
                     ctx.lineTo(boss.x + boss.w - 48, boss.y + 4);
                     ctx.closePath();
                     ctx.fill();
@@ -759,13 +760,25 @@
                 }
                 for (const shot of shots) {
                     ctx.fillStyle = "#ff5b35";
-                    ctx.font = "bold 32px system-ui, sans-serif";
-                    ctx.fillText("!", shot.x, shot.y + 28);
+                    ctx.beginPath();
+                    ctx.roundRect(shot.x, shot.y, shot.w, shot.h, 7);
+                    ctx.fill();
+                    ctx.fillStyle = "#fff";
+                    ctx.font = "bold 23px system-ui, sans-serif";
+                    ctx.textAlign = "center";
+                    ctx.textBaseline = "middle";
+                    ctx.fillText("!", shot.x + shot.w / 2, shot.y + shot.h / 2);
                 }
                 for (const shot of bossShots) {
                     ctx.fillStyle = "#9137b8";
-                    ctx.font = "bold 34px system-ui, sans-serif";
-                    ctx.fillText("!", shot.x, shot.y + 30);
+                    ctx.beginPath();
+                    ctx.roundRect(shot.x, shot.y, shot.w, shot.h, 7);
+                    ctx.fill();
+                    ctx.fillStyle = "#fff";
+                    ctx.font = "bold 24px system-ui, sans-serif";
+                    ctx.textAlign = "center";
+                    ctx.textBaseline = "middle";
+                    ctx.fillText("!", shot.x + shot.w / 2, shot.y + shot.h / 2);
                 }
                 ctx.fillStyle = "#263b68";
                 ctx.fillRect(3280, 355, 10, 95);
@@ -797,9 +810,14 @@
                     ctx.restore();
                 } else if (player.invulnerable === 0 || Math.floor(player.invulnerable * 12) % 2 === 0) {
                     ctx.fillStyle = "#e83e35";
-                    ctx.font = "bold 54px system-ui, sans-serif";
+                    ctx.font = playerFont;
                     ctx.textAlign = "left";
-                    ctx.fillText("!", player.x - 2, player.y + 43);
+                    ctx.textBaseline = "alphabetic";
+                    ctx.fillText(
+                        "!",
+                        player.x + playerGlyphMetrics.actualBoundingBoxLeft,
+                        player.y + playerGlyphMetrics.actualBoundingBoxAscent
+                    );
                 }
                 if (player.jumpFlash > 0) {
                     ctx.save();
@@ -820,6 +838,7 @@
                 ctx.fillStyle = "#172033dd";
                 ctx.fillRect(14, 14, 350, 60);
                 ctx.fillStyle = "#fff";
+                ctx.textBaseline = "alphabetic";
                 ctx.font = "bold 18px system-ui, sans-serif";
                 ctx.textAlign = "left";
                 ctx.fillText(`HP ${"♥".repeat(Math.max(0, player.health))}   弾 ${player.magazine}/3 ∞`, 26, 39);
@@ -925,5 +944,4 @@
         })();
     </script>
 </body>
-
 </html>
