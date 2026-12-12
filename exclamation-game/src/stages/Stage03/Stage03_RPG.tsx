@@ -20,6 +20,8 @@ const ENEMIES: EnemyData[] = [
   { name: 'オーク', hp: 200, atk: 27, exp: 50, img: orcImage },
   { name: 'ドラゴン', hp: 410, atk: 30, exp: 100, img: dragonImage },
 ];
+const ORC_INDEX = 2;
+const DRAGON_INDEX = ENEMIES.length - 1;
 
 const WEAPON_DATA: Record<string, { name: string; atk: number }> = {
   '!': { name: '感嘆符の剣（!）', atk: 5 },
@@ -79,6 +81,8 @@ export const Stage03: React.FC<StageProps> = ({ onClear, onFail, setHint }) => {
   const [pendingDragonStroke, setPendingDragonStroke] = useState(false);
   const [dragonStrokeAvailable, setDragonStrokeAvailable] = useState(true);
   const [dragonDakutenAvailable, setDragonDakutenAvailable] = useState(true);
+  const [pendingOrcBar, setPendingOrcBar] = useState(false);
+  const [orcDotAvailable, setOrcDotAvailable] = useState(true);
   const [currentLogText, setCurrentLogText] = useState('スライム! があらわれた！');
   const [statusText, setStatusText] = useState('');
   const [phase, setPhase] = useState<'battle' | 'next' | 'clear' | 'gameover'>('battle');
@@ -202,8 +206,67 @@ export const Stage03: React.FC<StageProps> = ({ onClear, onFail, setHint }) => {
     const ds = dragStateRef.current;
 
     if (player.hp <= 0) return;
+
+    if (enemyIndex === ORC_INDEX) {
+      if (ds.source === 'enemy' && ds.char === 'ー' && enemy.name[ds.charIndex] === ds.originalChar) {
+        const nextName = enemy.name.slice(0, ds.charIndex) + enemy.name.slice(ds.charIndex + 1);
+        const updatedEnemy = {
+          ...enemy,
+          name: nextName || enemy.name,
+          atk: Math.max(1, enemy.atk - 3),
+        };
+        setEnemy(updatedEnemy);
+        setPendingOrcBar(true);
+
+        const logText = applyEnemyRetaliation(
+          'オークの名前から伸ばし棒「ー」を引き抜いた。次は「。」を合成しよう。',
+          updatedEnemy
+        );
+        updateStatus(logText);
+        return;
+      }
+
+      if (ds.source === 'orc-dot') {
+        if (!orcDotAvailable) return;
+        if (!pendingOrcBar) {
+          updateStatus('先にオークの名前から伸ばし棒「ー」を合成スペースへ入れよう。');
+          return;
+        }
+
+        setOrcDotAvailable(false);
+        setPendingOrcBar(false);
+        const nextCount = EXCLAMATION_MARKS[player.weapon] > 0 ? player.weaponCount + 1 : 1;
+        setPlayer((prev) => {
+          if (EXCLAMATION_MARKS[prev.weapon] > 0) {
+            return {
+              ...prev,
+              weaponCount: nextCount,
+              weaponAtk: prev.weaponAtk + WEAPON_DATA['!'].atk,
+              weapon: getExclamationWeapon(nextCount, prev.weapon),
+            };
+          }
+          return {
+            ...prev,
+            weapon: '!',
+            weaponCount: 1,
+            weaponAtk: WEAPON_DATA['!'].atk,
+          };
+        });
+
+        const logText = applyEnemyRetaliation(
+          `伸ばし棒「ー」と「。」を合成して「!」を作った（感嘆符${nextCount}個分）。`,
+          enemy
+        );
+        updateStatus(logText);
+        return;
+      }
+
+      updateStatus('オーク戦の合成では「ー」と「。」だけ使える。');
+      return;
+    }
+
     if (
-      enemyIndex !== ENEMIES.length - 1 ||
+      enemyIndex !== DRAGON_INDEX ||
       (ds.source !== 'dragon-stroke' && ds.source !== 'dragon-dakuten')
     ) {
       updateStatus('その素材は合成できません。');
@@ -280,6 +343,14 @@ export const Stage03: React.FC<StageProps> = ({ onClear, onFail, setHint }) => {
 
     if (ds.source === 'dragon-stroke' || ds.source === 'dragon-dakuten') {
       updateStatus('ドラゴンの素材は合成スペースへ入れてください。');
+      return;
+    }
+    if (ds.source === 'orc-dot') {
+      updateStatus('「。」は合成スペースへ入れてください。');
+      return;
+    }
+    if (enemyIndex === ORC_INDEX && finalChar === 'ー') {
+      updateStatus('オーク戦では伸ばし棒「ー」を合成スペースへ入れて「!」を作ろう。');
       return;
     }
 
@@ -390,7 +461,7 @@ export const Stage03: React.FC<StageProps> = ({ onClear, onFail, setHint }) => {
         hp: nextHp,
       }));
 
-      if (enemyIndex >= ENEMIES.length - 1) {
+      if (enemyIndex >= DRAGON_INDEX) {
         logText += ' 🎉 すべての敵を倒した！ゲームクリア！';
         setPhase('clear');
         onClear();
@@ -413,6 +484,8 @@ export const Stage03: React.FC<StageProps> = ({ onClear, onFail, setHint }) => {
     setEnemyIndex(nextIdx);
     setEnemy({ ...nextData, maxHp: nextData.hp });
     setPhase('battle');
+    setPendingOrcBar(false);
+    setOrcDotAvailable(true);
     setCurrentLogText(`${nextData.name.replace(/[!！]/g, '')} があらわれた`);
     setStatusText('');
   };
@@ -435,6 +508,8 @@ export const Stage03: React.FC<StageProps> = ({ onClear, onFail, setHint }) => {
     setPendingDragonStroke(false);
     setDragonStrokeAvailable(true);
     setDragonDakutenAvailable(true);
+    setPendingOrcBar(false);
+    setOrcDotAvailable(true);
     setCurrentLogText('スライム! があらわれた！');
     setStatusText('');
     setPhase('battle');
@@ -445,7 +520,7 @@ export const Stage03: React.FC<StageProps> = ({ onClear, onFail, setHint }) => {
     return text.split('').map((char, index) => {
       if (char === ' ') return <React.Fragment key={index}> </React.Fragment>;
 
-      if (source === 'enemy' && enemyIndex === ENEMIES.length - 1 && char === 'ド') {
+      if (source === 'enemy' && enemyIndex === DRAGON_INDEX && char === 'ド') {
         const displayedChar = dragonDakutenAvailable ? char : 'ト';
         return (
           <span key={index} className="dragon-do-source">
@@ -514,6 +589,9 @@ export const Stage03: React.FC<StageProps> = ({ onClear, onFail, setHint }) => {
     );
   };
 
+  const isOrcBattle = phase === 'battle' && enemyIndex === ORC_INDEX;
+  const isDragonBattle = phase === 'battle' && enemyIndex === DRAGON_INDEX;
+
   return (
     <div className="stage03-root" style={{ width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px' }}>
       <div className="game-container">
@@ -577,10 +655,34 @@ export const Stage03: React.FC<StageProps> = ({ onClear, onFail, setHint }) => {
                     onDragLeave={() => setCraftDragOver(false)}
                     onDrop={handleCraftDrop}
                   >
-                    {pendingDragonStroke
-                      ? '棒をセット済み（濁点をここにドラッグ）'
-                      : '素材をここにドラッグ'}
+                    {isOrcBattle
+                      ? pendingOrcBar
+                        ? '伸ばし棒をセット済み（「。」をここにドラッグ）'
+                        : 'オークの「ー」をここにドラッグ'
+                      : pendingDragonStroke
+                        ? '棒をセット済み（濁点をここにドラッグ）'
+                        : '素材をここにドラッグ'}
                   </div>
+                  {isOrcBattle && (
+                    <div className="material-pool">
+                      <span className="slot-label">オーク用素材：</span>
+                      {orcDotAvailable ? (
+                        <span
+                          className="draggable-char material-token"
+                          draggable
+                          onDragStart={(e) => handleDragStart(e, '。', 'orc-dot')}
+                          onDragEnd={handleDragEnd}
+                        >
+                          。
+                        </span>
+                      ) : (
+                        <span className="material-used">（「。」は使用済み）</span>
+                      )}
+                    </div>
+                  )}
+                  {isDragonBattle && (
+                    <span className="slot-label">※ ドラゴン戦は「ド」の棒と濁点を合成する</span>
+                  )}
                 </div>
               </div>
             </section>
