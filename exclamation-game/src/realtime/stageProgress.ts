@@ -1,5 +1,3 @@
-import { createClient } from '@supabase/supabase-js';
-
 export interface StageAdvancedPayload {
   playerName: string;
   stage: number;
@@ -9,57 +7,45 @@ export interface StageAdvancedPayload {
 
 type StageAdvancedListener = (payload: StageAdvancedPayload) => void;
 
-const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
-const supabasePublishableKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
+const CHANNEL_NAME = 'stage-progress';
 const localSenderId = `stage-progress-${Math.random().toString(36).slice(2)}`;
 const listeners = new Set<StageAdvancedListener>();
+const channel =
+  typeof window !== 'undefined' && 'BroadcastChannel' in window
+    ? new BroadcastChannel(CHANNEL_NAME)
+    : null;
 
-const isRealtimeConfigured = Boolean(supabaseUrl && supabasePublishableKey);
-
-if (!isRealtimeConfigured) {
+if (!channel) {
   console.warn(
-    '[stage-progress] Supabase Realtime is disabled. Set VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY to enable it.'
+    '[stage-progress] BroadcastChannel is not available in this environment. Stage progress sync is disabled.'
   );
 }
 
-const supabase =
-  supabaseUrl && supabasePublishableKey
-    ? createClient(supabaseUrl, supabasePublishableKey)
-    : null;
+channel?.addEventListener('message', (event: MessageEvent<unknown>) => {
+  const data = event.data as Partial<StageAdvancedPayload>;
+  if (
+    typeof data.playerName !== 'string' ||
+    typeof data.stage !== 'number' ||
+    typeof data.sentAt !== 'number' ||
+    typeof data.senderId !== 'string'
+  ) {
+    console.error('[stage-progress] Invalid payload received:', event.data);
+    return;
+  }
 
-const channel = supabase?.channel('stage-progress');
+  if (data.senderId === localSenderId) return;
 
-channel
-  ?.on('broadcast', { event: 'stage_advanced' }, ({ payload }) => {
-    const data = payload as Partial<StageAdvancedPayload>;
-    if (
-      typeof data.playerName !== 'string' ||
-      typeof data.stage !== 'number' ||
-      typeof data.sentAt !== 'number' ||
-      typeof data.senderId !== 'string'
-    ) {
-      console.error('[stage-progress] Invalid payload received:', payload);
-      return;
-    }
+  const normalized: StageAdvancedPayload = {
+    playerName: data.playerName,
+    stage: data.stage,
+    sentAt: data.sentAt,
+    senderId: data.senderId,
+  };
 
-    if (data.senderId === localSenderId) return;
-
-    const normalized: StageAdvancedPayload = {
-      playerName: data.playerName,
-      stage: data.stage,
-      sentAt: data.sentAt,
-      senderId: data.senderId,
-    };
-
-    for (const listener of listeners) {
-      listener(normalized);
-    }
-  })
-  .subscribe((status) => {
-    if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
-      console.error(`[stage-progress] Channel status: ${status}`);
-    }
-  });
+  for (const listener of listeners) {
+    listener(normalized);
+  }
+});
 
 export function subscribeStageAdvanced(listener: StageAdvancedListener): () => void {
   listeners.add(listener);
@@ -70,23 +56,13 @@ export function subscribeStageAdvanced(listener: StageAdvancedListener): () => v
 
 export async function notifyStageAdvanced(playerName: string, stage: number): Promise<void> {
   if (!channel) {
-    throw new Error(
-      'Supabase Realtime is not configured. Set VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY.'
-    );
+    return;
   }
 
-  const result = await channel.send({
-    type: 'broadcast',
-    event: 'stage_advanced',
-    payload: {
-      playerName,
-      stage,
-      sentAt: Date.now(),
-      senderId: localSenderId,
-    },
-  });
-
-  if (result !== 'ok') {
-    throw new Error(`[stage-progress] Broadcast failed: ${result}`);
-  }
+  channel.postMessage({
+    playerName,
+    stage,
+    sentAt: Date.now(),
+    senderId: localSenderId,
+  } satisfies StageAdvancedPayload);
 }
