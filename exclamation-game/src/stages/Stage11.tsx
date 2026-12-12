@@ -21,6 +21,7 @@ export const Stage11: React.FC<StageProps> = ({
   const { scale, getDragClientPoint, toStageCenterOffset: toViewportStageCenterOffset } = useGameViewport();
   const containerRef = useRef<HTMLDivElement>(null);
   const partElementsRef = useRef<Map<string, HTMLDivElement>>(new Map());
+  const inlineExclDraggedRef = useRef(false);
 
   // 数式内の判定ゾーンのRef
   // 初期: (22 + 3) / 8 = 5  →  正解: (2i² + 3!) / 8 = 0.5
@@ -40,7 +41,7 @@ export const Stage11: React.FC<StageProps> = ({
 
   useEffect(() => {
     setHint(
-      '「！」をクリックすると逆さまの「i」（i² = -1）になります。分子は 2i² + 3! = -2 + 6 = 4、分母は 8、右辺の「5」の前に小数点を入れると…？'
+      '「！」をクリックすると「i」（i² = -1）になります。分子は 2i² + 3! = -2 + 6 = 4、分母は 8、右辺の「5」の前に小数点を入れると？'
     );
   }, [setHint]);
 
@@ -53,7 +54,7 @@ export const Stage11: React.FC<StageProps> = ({
       const timer = setTimeout(() => {
         if (!isStandardClear && isAltClear) {
           onClear(
-            '別解クリア！プログラマー発想の「!=」も正解です！\n（※実は虚数 i・階乗・小数点を使った (2i² + 3!) / 8 = 0.5 の王道ルートもあります）'
+            '別解クリア！「!=」も正解です！\n（※虚数 i・階乗・小数点を使った (2i² + 3!) / 8 = 0.5 のルートもあります）'
           );
         } else {
           onClear();
@@ -252,11 +253,16 @@ export const Stage11: React.FC<StageProps> = ({
   };
 
   // インライン「！」の回転切り出し（シングルクリック → 逆さまの 'i' としてフィールドに出現）
-  const invertInlineExcl = (source: 'title' | 'guide', e: React.MouseEvent) => {
+  const invertInlineExcl = (
+    source: 'title' | 'guide',
+    e: MouseEvent | PointerEvent | TouchEvent
+  ) => {
     if (source === 'title' && titleExclDone) return;
     if (source === 'guide' && guideExclDone) return;
 
-    const pos = toStageCenterOffset(e.clientX, e.clientY);
+    const clientPoint = 'changedTouches' in e ? e.changedTouches.item(0) : e;
+    if (!clientPoint) return;
+    const pos = toStageCenterOffset(clientPoint.clientX, clientPoint.clientY);
     if (source === 'title') setTitleExclDone(true);
     if (source === 'guide') setGuideExclDone(true);
 
@@ -347,7 +353,15 @@ export const Stage11: React.FC<StageProps> = ({
             dragMomentum={false}
             whileHover={{ scale: 1.25, cursor: 'grab' }}
             whileDrag={{ scale: 1.35, cursor: 'grabbing', zIndex: 80 }}
-            onClick={(e) => invertInlineExcl('title', e)}
+            onPointerDown={() => {
+              inlineExclDraggedRef.current = false;
+            }}
+            onDragStart={() => {
+              inlineExclDraggedRef.current = true;
+            }}
+            onTap={(e) => {
+              if (!inlineExclDraggedRef.current) invertInlineExcl('title', e);
+            }}
             onDoubleClick={(e) => splitInlineExcl('title', e)}
             onDragEnd={(e, info) => {
               const dropPoint = getDragClientPoint(e, info.point);
@@ -556,7 +570,15 @@ export const Stage11: React.FC<StageProps> = ({
             dragMomentum={false}
             whileHover={{ scale: 1.4, color: '#ff6b81', cursor: 'grab' }}
             whileDrag={{ scale: 1.6, color: '#ff6b81', cursor: 'grabbing', zIndex: 80 }}
-            onClick={(e) => invertInlineExcl('guide', e)}
+            onPointerDown={() => {
+              inlineExclDraggedRef.current = false;
+            }}
+            onDragStart={() => {
+              inlineExclDraggedRef.current = true;
+            }}
+            onTap={(e) => {
+              if (!inlineExclDraggedRef.current) invertInlineExcl('guide', e);
+            }}
             onDoubleClick={(e) => splitInlineExcl('guide', e)}
             onDragEnd={(e, info) => {
               const dropPoint = getDragClientPoint(e, info.point);
@@ -600,7 +622,7 @@ export const Stage11: React.FC<StageProps> = ({
               transition={{ type: 'spring', stiffness: 350, damping: 22 }}
               whileHover={{ scale: 1.35, cursor: 'grab' }}
               whileDrag={{ scale: 1.45, cursor: 'grabbing', zIndex: 80 }}
-              onClick={() => {
+              onTap={() => {
                 if (part.type === 'exclamation') {
                   toggleExclRotation(part.id);
                 }

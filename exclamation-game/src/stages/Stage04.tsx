@@ -31,7 +31,7 @@ export const Stage04: React.FC<StageProps> = ({
   const [rightState, setRightState] = useState<RightResult>('none');
 
   useEffect(() => {
-    setHint('記号が1つ足りませんか？画面の「一番左上」をよく見てみてください。クリックで回転できます。');
+    setHint('記号は二つあるぞ。クリックで回転できる。');
   }, [setHint]);
 
   // クリア判定：虚数「i」を使わずにクリアした場合のみ別解メッセージを出す
@@ -41,7 +41,7 @@ export const Stage04: React.FC<StageProps> = ({
       const timer = setTimeout(() => {
         if (!usedImaginary) {
           onClear(
-            '別解クリア！プログラマー発想の「!=（ノットイコール）」も大正解です！\n（※実は「！」をクリックで回転させる別の解き方もあります）'
+            '別解クリア！「!=（ノットイコール）」も正解！\n（※「！」をクリックで回転させる別の解き方もあるぞ）'
           );
         } else {
           onClear();
