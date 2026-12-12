@@ -6,12 +6,16 @@ interface StartScreenProps {
   onStartGame: (stageIndex?: number) => void;
   clearedStageIds: string[];
   onResetClearedStages: () => void;
+  isBgmEnabled: boolean;
+  onToggleBgm: () => void;
 }
 
 export const StartScreen: React.FC<StartScreenProps> = ({
   onStartGame,
   clearedStageIds,
   onResetClearedStages,
+  isBgmEnabled,
+  onToggleBgm,
 }) => {
   const [showStageGrid, setShowStageGrid] = useState(false);
 
@@ -560,6 +564,53 @@ export const StartScreen: React.FC<StartScreenProps> = ({
           </div>
         </motion.div>
       )}
+      <motion.button
+        onClick={onToggleBgm}
+        whileHover={{ scale: 1.08 }}
+        whileTap={{ scale: 0.92 }}
+        aria-label={isBgmEnabled ? 'BGMをオフにする' : 'BGMをオンにする'}
+        aria-pressed={isBgmEnabled}
+        title={isBgmEnabled ? 'BGMをオフにする' : 'BGMをオンにする'}
+        style={{
+          position: 'absolute',
+          bottom: '20px',
+          left: '20px',
+          width: '48px',
+          height: '48px',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          padding: 0,
+          borderRadius: '50%',
+          border: `1px solid ${isBgmEnabled ? '#2ed573' : '#57606f'}`,
+          backgroundColor: '#1a1a20',
+          color: isBgmEnabled ? '#2ed573' : '#a4b0be',
+          cursor: 'pointer',
+          zIndex: 10,
+        }}
+      >
+        <svg
+          width="24"
+          height="24"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M11 5 6 9H3v6h3l8 4V5Z" />
+          {isBgmEnabled ? (
+            <>
+              <path d="M16 9a5 5 0 0 1 0 6" />
+              <path d="M19 5a10 10 0 0 1 0 14" />
+            </>
+          ) : (
+            <path d="m17 9 5 6m0-6-5 6" stroke="#ff4757" />
+          )}
+        </svg>
+      </motion.button>
     </div>
   );
 };
