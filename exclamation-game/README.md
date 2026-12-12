@@ -35,3 +35,11 @@ See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rule
 
 When running in development mode (`npm run dev`), the top-right header shows a `Stage` dropdown.
 Use it to jump directly to any registered stage for quick debugging and test play.
+
+## Supabase Realtime (stage progress broadcast)
+
+If you want to share stage progress between players, set these environment variables before starting Vite:
+
+- `VITE_SUPABASE_URL`
+- `VITE_SUPABASE_PUBLISHABLE_KEY`
+- `VITE_PLAYER_NAME` (optional, defaults to `anonymous`)
