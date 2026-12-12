@@ -5,7 +5,7 @@ import { Stage03 } from '../stages/Stage03/Stage03_RPG';
 import { Stage04 } from '../stages/Stage04';
 import { Stage05 } from '../stages/Stage05';
 import { Stage06 } from '../stages/Stage06';
-import { Stage08 } from '../stages/stage08';
+import { Stage08 } from '../stages/Stage08';
 import { Stage09 } from '../stages/Stage09';
 import { Stage10 } from '../stages/Stage10';
 import { Stage11 } from '../stages/Stage11';
@@ -55,6 +55,7 @@ export const STAGES: StageDefinition[] = [
     author: 'Eita',
     component: Stage08,
   }
+  {
     id: 'stage-09',
     title: 'Stage 9: 分解と絶対値',
     author: 'koyamauti',
